@@ -1,0 +1,23 @@
+{
+  "key": "TICO",
+  "parts": [
+    {
+      "path": ".",
+      "profiles": [
+        "react"
+      ],
+      "setup": [
+        "npm ci"
+      ],
+      "checks": {
+        "lint": "npm run lint",
+        "test": "npx vitest run",
+        "build": "npm run build"
+      },
+      "serve": "npx vite --host 127.0.0.1 --port {port} --strictPort"
+    }
+  ],
+  "database": false,
+  "env": {},
+  "protected": []
+}
