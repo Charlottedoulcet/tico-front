@@ -5,8 +5,8 @@ import { useSnackbar } from "notistack";
 
 export const useTicketAttributes = ({ ticket, onRefresh }) => {
     const [formData, setFormData] = useState({
-        priority: "",
-        labels: [],
+        priority: ticket?.priority || "MEDIUM",
+        labels: ticket?.labels || [],
     });
     const [availableLabels, setAvailableLabels] = useState([]);
     const [isUpdating, setIsUpdating] = useState(false);
@@ -59,6 +59,7 @@ export const useTicketAttributes = ({ ticket, onRefresh }) => {
 
     const confirmUpdate = async () => {
         setIsUpdating(true);
+        let failed = false;
         try {
             const promises = [];
 
@@ -71,25 +72,35 @@ export const useTicketAttributes = ({ ticket, onRefresh }) => {
 
             const labelsToAddIds = formNames
                 .filter(n => !currentNames.includes(n))
-                .map(n => availableLabels.find(al => al.name === n)?.id)
-                .filter(Boolean);
-            if (labelsToAddIds.length > 0) {
-                promises.push(ticketService.assignLabels(ticket.id, labelsToAddIds));
+                .map(n => availableLabels.find(al => al.name === n)?.id);
+            if (labelsToAddIds.some(id => id === undefined)) failed = true;
+            const sendableAddIds = labelsToAddIds.filter(id => id !== undefined);
+            if (sendableAddIds.length > 0) {
+                promises.push(ticketService.assignLabels(ticket.id, sendableAddIds));
             }
 
-            currentNames
-                .filter(n => !formNames.includes(n))
-                .forEach(n => {
-                    const obj = availableLabels.find(al => al.name === n);
-                    if (obj) promises.push(ticketService.removeLabel(ticket.id, obj.id));
+            ticket.labels
+                .filter(l => !formNames.includes(typeof l === "object" ? l.name : l))
+                .forEach(l => {
+                    const id = typeof l === "object" ? l.id : availableLabels.find(al => al.name === l)?.id;
+                    if (id === undefined) failed = true;
+                    else promises.push(ticketService.removeLabel(ticket.id, id));
                 });
 
-            await Promise.all(promises);
-            await onRefresh?.();
-            enqueueSnackbar("Atributos actualizados con éxito", { variant: "success" });
-        } catch (error) {
-        enqueueSnackbar(error.friendlyMessage || "Error al actualizar el ticket", { variant: "error" });
-        throw error;
+            const results = await Promise.allSettled(promises);
+            if (results.some(r => r.status === "rejected")) failed = true;
+
+            try {
+                await onRefresh?.();
+            } catch {
+                failed = true;
+            }
+
+            if (failed) {
+                enqueueSnackbar("No se han podido guardar todos los cambios.", { variant: "error" });
+            } else {
+                enqueueSnackbar("Atributos actualizados con éxito", { variant: "success" });
+            }
         } finally {
             setIsUpdating(false);
         }
