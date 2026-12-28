@@ -14,8 +14,7 @@ import { STATUS_CONFIG, USER_ROLES, PRIORITY_CONFIG } from "../utils/enums";
 import { useSnackbar } from "notistack";
 import LoadingScreen from "../components/common/LoadingScreen";
 
-const DetailTicketPage = () => {
-  const { id } = useParams();
+const DetailTicketContent = ({ id }) => {
   const { user } = useAuth();
   const [ticket, setTicket] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -106,6 +105,12 @@ const DetailTicketPage = () => {
       )}
       </Box>
   );
+};
+
+// Remount the content on every id change so no state from the previous ticket survives.
+const DetailTicketPage = () => {
+  const { id } = useParams();
+  return <DetailTicketContent key={id} id={id} />;
 };
 
 export default DetailTicketPage;
