@@ -2,11 +2,17 @@ import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, act, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createMemoryRouter, RouterProvider } from "react-router-dom";
+import { MemoryRouter, Routes, Route, Link } from "react-router-dom";
 import { SnackbarProvider } from "notistack";
 import { ThemeProvider } from "@mui/material/styles";
 import theme from "../styles/theme.js";
 import DetailTicketPage from "../pages/DetailTicketPage.jsx";
+
+// useBlocker needs a data router; the blocker behaviour is out of scope here.
+vi.mock("react-router-dom", async () => {
+  const actual = await vi.importActual("react-router-dom");
+  return { ...actual, useBlocker: () => ({ state: "unblocked" }) };
+});
 
 vi.mock("../context/useAuth.js", () => ({
   useAuth: vi.fn(),
@@ -83,21 +89,21 @@ const deferred = () => {
 };
 
 const renderPage = () => {
-  const router = createMemoryRouter(
-    [{ path: "/tickets/:id", element: <DetailTicketPage /> }],
-    { initialEntries: ["/tickets/1"] }
-  );
   render(
     <ThemeProvider theme={theme}>
       <SnackbarProvider>
-        <RouterProvider router={router} />
+        <MemoryRouter initialEntries={["/tickets/1"]}>
+          <Link to="/tickets/2">Abrir B</Link>
+          <Routes>
+            <Route path="/tickets/:id" element={<DetailTicketPage />} />
+          </Routes>
+        </MemoryRouter>
       </SnackbarProvider>
     </ThemeProvider>
   );
-  return router;
 };
 
-const goTo = (router, path) => act(async () => { await router.navigate(path); });
+const goToB = () => userEvent.click(screen.getByRole("link", { name: "Abrir B" }));
 
 describe("DetailTicketPage al cambiar de ticket", () => {
   beforeEach(() => {
@@ -111,14 +117,14 @@ describe("DetailTicketPage al cambiar de ticket", () => {
   });
 
   it("muestra solo el ticket nuevo y nada del anterior mientras carga", async () => {
-    const router = renderPage();
+    renderPage();
     expect(await screen.findByText("Mensaje de A")).toBeInTheDocument();
 
     const pendingMessages = deferred();
     ticketMessageService.getMessagesByTicketId.mockImplementation((id) =>
       id === "2" ? pendingMessages.promise : Promise.resolve(MESSAGES[id])
     );
-    await goTo(router, "/tickets/2");
+    await goToB();
 
     expect(screen.queryByText("Mensaje de A")).not.toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Ticket B" })).toBeInTheDocument();
@@ -131,10 +137,10 @@ describe("DetailTicketPage al cambiar de ticket", () => {
 
   it("vacía la respuesta sin enviar del ticket anterior", async () => {
     const user = userEvent.setup();
-    const router = renderPage();
+    renderPage();
     await user.type(await screen.findByPlaceholderText("Escribe una respuesta..."), "borrador de A");
 
-    await goTo(router, "/tickets/2");
+    await goToB();
 
     expect(await screen.findByRole("heading", { name: "Ticket B" })).toBeInTheDocument();
     expect(screen.getByPlaceholderText("Escribe una respuesta...")).toHaveValue("");
@@ -142,14 +148,11 @@ describe("DetailTicketPage al cambiar de ticket", () => {
 
   it("cierra el modo edición del panel de prioridad y etiquetas", async () => {
     const user = userEvent.setup();
-    const router = renderPage();
+    renderPage();
     await user.click(await screen.findByRole("button", { name: "Cambiar" }));
     expect(screen.getByRole("button", { name: "Guardar Cambios" })).toBeInTheDocument();
 
-    await goTo(router, "/tickets/2");
-    // useBlocker pide confirmación al salir en modo edición.
-    const leave = screen.queryByRole("button", { name: "Salir sin guardar" });
-    if (leave) await user.click(leave);
+    await goToB();
 
     expect(await screen.findByRole("heading", { name: "Ticket B" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cambiar" })).toBeInTheDocument();
@@ -157,14 +160,14 @@ describe("DetailTicketPage al cambiar de ticket", () => {
   });
 
   it("muestra la pantalla de carga y no el ticket anterior mientras el nuevo está pendiente", async () => {
-    const router = renderPage();
+    renderPage();
     expect(await screen.findByRole("heading", { name: "Ticket A" })).toBeInTheDocument();
 
     const pendingTicket = deferred();
     ticketService.getTicketById.mockImplementation((id) =>
       id === "2" ? pendingTicket.promise : Promise.resolve(TICKETS[id])
     );
-    await goTo(router, "/tickets/2");
+    await goToB();
 
     expect(screen.queryByRole("heading", { name: "Ticket A" })).not.toBeInTheDocument();
     expect(screen.getByRole("progressbar")).toBeInTheDocument();
@@ -172,7 +175,7 @@ describe("DetailTicketPage al cambiar de ticket", () => {
 
   it("muestra 'Ticket no encontrado' y no el anterior si el nuevo falla", async () => {
     const user = userEvent.setup();
-    const router = renderPage();
+    renderPage();
     await user.type(await screen.findByPlaceholderText("Escribe una respuesta..."), "borrador de A");
     expect(await screen.findByText("Mensaje de A")).toBeInTheDocument();
 
@@ -181,7 +184,7 @@ describe("DetailTicketPage al cambiar de ticket", () => {
         ? Promise.reject({ friendlyMessage: "No se pudo cargar B" })
         : Promise.resolve(TICKETS[id])
     );
-    await goTo(router, "/tickets/2");
+    await goToB();
 
     expect(await screen.findByText("Ticket no encontrado")).toBeInTheDocument();
     expect(await screen.findByText("No se pudo cargar B")).toBeInTheDocument();
@@ -195,8 +198,8 @@ describe("DetailTicketPage al cambiar de ticket", () => {
     ticketService.getTicketById.mockImplementation((id) =>
       id === "1" ? lateA.promise : Promise.resolve(TICKETS[id])
     );
-    const router = renderPage();
-    await goTo(router, "/tickets/2");
+    renderPage();
+    await goToB();
     expect(await screen.findByRole("heading", { name: "Ticket B" })).toBeInTheDocument();
 
     await act(async () => lateA.resolve(TICKETS[1]));
