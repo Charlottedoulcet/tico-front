@@ -113,7 +113,7 @@ describe("DetailTicketPage: errores de carga", () => {
     renderPage();
 
     expect(await screen.findByRole("button", { name: "Reintentar" })).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent(MESSAGE);
+    expect(screen.getByText(MESSAGE)).toHaveAttribute("role", "alert");
     expect(screen.queryByText("Ticket no encontrado")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Reintentar" }));
@@ -130,7 +130,7 @@ describe("DetailTicketPage: errores de carga", () => {
     renderPage();
 
     expect(await screen.findByRole("button", { name: "Reintentar" })).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent(MESSAGE);
+    expect(screen.getByText(MESSAGE)).toHaveAttribute("role", "alert");
     expect(screen.queryByText("No hay mensajes aún.")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Reintentar" }));

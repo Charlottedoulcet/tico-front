@@ -6,12 +6,15 @@ import LabelTable from "../components/labels/LabelTable";
 import CreateLabelModal from "../components/labels/CreateLabelModal";
 import { useLabels } from "../hooks/useLabels";
 import LoadingScreen from "../components/common/LoadingScreen";
+import LoadError from "../components/common/LoadError";
 
 const LabelsPage = () => {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const {
         loading,
         isSyncing,
+        error,
+        retry,
         activeLabels,
         inactiveLabels,
         createLabel,
@@ -22,6 +25,8 @@ const LabelsPage = () => {
 
     return loading ? (
             <LoadingScreen />
+        ) : error ? (
+            <LoadError onRetry={retry} />
         ) : (
         <Box sx={{ p: 1 }}>
             <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", mb: 3 }}>

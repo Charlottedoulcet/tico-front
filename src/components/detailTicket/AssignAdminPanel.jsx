@@ -6,6 +6,7 @@ import { useSnackbar } from "notistack";
 
 const AssignAdminPanel = ({ ticket, onRefresh }) => {
     const [admins, setAdmins] = useState([]);
+    const [adminsError, setAdminsError] = useState(false);
     const [assignedToId, setAssignedToId] = useState("");
     const [isUpdating, setIsUpdating] = useState(false);
     const { enqueueSnackbar } = useSnackbar();
@@ -14,7 +15,9 @@ const AssignAdminPanel = ({ ticket, onRefresh }) => {
         const controller = new AbortController();
         userService.getAllAdmins()
             .then(data => { if (!controller.signal.aborted) setAdmins(data); })
-            .catch(() => {});
+            .catch(() => {
+                if (!controller.signal.aborted) setAdminsError(true);
+            });
         return () => controller.abort();
     }, []);
 
@@ -54,6 +57,9 @@ const AssignAdminPanel = ({ ticket, onRefresh }) => {
                 <TextField
                     select fullWidth size="small"
                     value={assignedToId}
+                    disabled={adminsError}
+                    error={adminsError}
+                    helperText={adminsError ? "No se han podido cargar los administradores." : undefined}
                     onChange={e => setAssignedToId(e.target.value)}
                     sx={{ mb: 1.5 }}
                 >

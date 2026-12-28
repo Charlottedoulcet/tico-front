@@ -66,7 +66,7 @@ const wrap = (ui, path = "/") => (
 );
 
 const expectErrorView = () => {
-  expect(screen.getByRole("alert")).toHaveTextContent(MESSAGE);
+  expect(screen.getByText(MESSAGE)).toHaveAttribute("role", "alert");
   expect(screen.getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
   expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
 };
@@ -81,7 +81,7 @@ describe("LoadError", () => {
       </ThemeProvider>
     );
 
-    expect(screen.getByRole("alert")).toHaveTextContent(MESSAGE);
+    expect(screen.getByText(MESSAGE)).toHaveAttribute("role", "alert");
     await user.tab();
     const button = screen.getByRole("button", { name: "Reintentar" });
     expect(button).toHaveFocus();

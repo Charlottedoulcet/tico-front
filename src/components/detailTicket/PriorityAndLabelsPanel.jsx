@@ -15,7 +15,7 @@ const PriorityAndLabelsPanel = ({ ticket, isAssignedToMe, isClosed, onRefresh })
 
     const {
         formData, setFormData,
-        availableLabels,
+        availableLabels, labelsError,
         isUpdating,
         addLabel, removeLabel,
         confirmUpdate, resetForm
@@ -85,6 +85,9 @@ const PriorityAndLabelsPanel = ({ ticket, isAssignedToMe, isClosed, onRefresh })
                 {isEditing && !isClosed &&(
                     <TextField
                         select fullWidth size="small" label="+ Añadir etiqueta" value=""
+                        disabled={labelsError}
+                        error={labelsError}
+                        helperText={labelsError ? "No se han podido cargar las etiquetas." : undefined}
                         onChange={e => addLabel(e.target.value)}
                     >
                        {availableLabels.map(l => (

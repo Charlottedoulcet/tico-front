@@ -16,7 +16,7 @@ export const useUsers = () => {
 
     const fetchFn = useCallback((page, size) => userService.getAllUsers(page, size), []);
 
-    const { data: users, loading, isSyncing, refetch: fetchUsers } = useProgressiveFetch(fetchFn);
+    const { data: users, loading, isSyncing, error, refetch: fetchUsers } = useProgressiveFetch(fetchFn);
 
     const createUser = async (formData) => {
         await userService.createUser(formData);
@@ -48,6 +48,8 @@ export const useUsers = () => {
         inactiveUsers,
         loading,
         isSyncing,
+        error,
+        retry: fetchUsers,
         createUser,
         deactivateUser,
         handleError,
