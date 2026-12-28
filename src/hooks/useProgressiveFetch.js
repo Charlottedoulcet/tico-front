@@ -1,11 +1,15 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSnackbar } from 'notistack';
 export const useProgressiveFetch = (fetchFn, pageSize = 20) => {
     const [data, setData] = useState([]);
     const [loading, setLoading] = useState(true);
     const [isSyncing, setIsSyncing] = useState(false);
     const { enqueueSnackbar } = useSnackbar();
+    // Incremented by every new run and on cleanup; a run is stale once it no longer matches.
+    const runIdRef = useRef(0);
     const fetchAllData = useCallback(async () => {
+        const runId = ++runIdRef.current;
+        const isStale = () => runIdRef.current !== runId;
         let currentPage = 0;
         let hasMore = true;
         let accumulatedData = [];
@@ -15,7 +19,7 @@ export const useProgressiveFetch = (fetchFn, pageSize = 20) => {
         try {
             while (hasMore) {
                 const newBatch = await fetchFn(currentPage, pageSize);
-    
+                if (isStale()) return;
                 if (!newBatch || !Array.isArray(newBatch) || newBatch.length === 0) {
                     hasMore = false;
                     break;
@@ -32,19 +36,25 @@ export const useProgressiveFetch = (fetchFn, pageSize = 20) => {
                 }
             }
         } catch (err) {
+            if (isStale()) return;
             enqueueSnackbar(err.friendlyMessage || "Error al sincronizar datos en segundo plano", { variant: "error" });
             hasMore = false;
         } finally {
-            setLoading(false);
-            setIsSyncing(false); 
+            if (!isStale()) {
+                setLoading(false);
+                setIsSyncing(false);
+            }
         }
     }, [fetchFn, enqueueSnackbar, pageSize]);
     
+    const cancelRun = useCallback(() => { runIdRef.current++; }, []);
+
     // Carga progresiva al montar / cuando cambia fetchFn: efecto legítimo de
     // sincronización con el backend, no estado derivado.
     useEffect(() => {
         // eslint-disable-next-line react-hooks/set-state-in-effect
         fetchAllData();
-    }, [fetchAllData]);
+        return cancelRun;
+    }, [fetchAllData, cancelRun]);
     return { data, loading, isSyncing, refetch: fetchAllData };
 };

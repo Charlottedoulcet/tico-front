@@ -49,7 +49,7 @@ const MyTickets = ({ viewType = "default" }) => {
   const buttonText = viewType === "default" ? "Nuevo ticket" : null;
 
   return (
-    <Box>
+    <Box key={viewType}>
       {loading ? (
          <LoadingScreen />
       ) : (
