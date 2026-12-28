@@ -12,8 +12,9 @@ const TicketHistory = ({ ticketId, refreshTrigger }) => {
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
   const [hasMore, setHasMore] = useState(true);
-  const [error, setError] = useState(false);
-  const { page, setPage, handleScroll, scrollRef, canScroll, isAtBottom } = useInfiniteScroll(loading, hasMore, messages);
+  // The failed request ({ page, isRefresh }), kept so that retry repeats exactly that request.
+  const [error, setError] = useState(null);
+  const { page, setPage, handleScroll, scrollRef, canScroll, isAtBottom } = useInfiniteScroll(loading, hasMore && !error, messages);
 
   const { enqueueSnackbar } = useSnackbar();
   // Evita solapar peticiones sin depender de `loading` en fetchMessages
@@ -25,7 +26,7 @@ const TicketHistory = ({ ticketId, refreshTrigger }) => {
     if (loadingRef.current && !isRefresh) return;
     loadingRef.current = true;
     setLoading(true);
-    setError(false);
+    setError(null);
     try {
       const data = await ticketMessageService.getMessagesByTicketId(ticketId, currentPage, 10);
       const safeData = data || [];
@@ -39,7 +40,7 @@ const TicketHistory = ({ ticketId, refreshTrigger }) => {
       });
       setHasMore(safeData.length === 10);
     } catch (err) {
-      setError(true);
+      setError({ page: currentPage, isRefresh });
       enqueueSnackbar(err.friendlyMessage || "Error al cargar historial", { variant: "error" });
     } finally {
       loadingRef.current = false;
@@ -94,7 +95,7 @@ const TicketHistory = ({ ticketId, refreshTrigger }) => {
         {loading && messages.length === 0 ? (
           <LoadingScreen minHeight="200px" />
         ) : error && messages.length === 0 ? (
-          <LoadError minHeight="200px" onRetry={() => fetchMessages(page, false)} />
+          <LoadError minHeight="200px" onRetry={() => fetchMessages(error.page, error.isRefresh)} />
         ) : (
         <Stack spacing={3}>
           {messages.map((item) => (
@@ -145,15 +146,17 @@ const TicketHistory = ({ ticketId, refreshTrigger }) => {
             </Typography>
           )}
           {error && messages.length > 0 && (
-            <LoadError minHeight="120px" onRetry={() => fetchMessages(page, false)} />
+            <LoadError minHeight="120px" onRetry={() => fetchMessages(error.page, error.isRefresh)} />
           )}
-          <InfiniteScrollFooter 
+          {!error && (
+            <InfiniteScrollFooter 
                 loading={loading} 
-                hasMore={hasMore && !error} 
+                hasMore={hasMore} 
                 isEmpty={messages.length === 0} 
                 scrollText={null} 
                 endText="— Fin del historial —" 
             />
+          )}
         </Stack>
       )}
       </Box>

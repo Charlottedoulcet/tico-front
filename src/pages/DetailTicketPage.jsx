@@ -54,9 +54,9 @@ const DetailTicketContent = ({ id }) => {
     <Box sx={{ display: "flex", bgcolor: "background.default",  minHeight: "100vh", width: "100%" }}>
       {loading && !ticket ? (
         <LoadingScreen /> 
-      ) : !ticket && error && error.response?.status !== 404 ? (
+      ) : error && error.response?.status !== 404 ? (
         <Box sx={{ width: "100%" }}><LoadError onRetry={fetchTicket} /></Box>
-      ) : !ticket ? (
+      ) : !ticket || error ? (
         <Box sx={{ p: 5, textAlign: "center", width: "100%" }}><Typography variant="h6">Ticket no encontrado</Typography></Box>
       ) : (
         <Box sx={{ flexGrow: 1, p: { xs: 2, md: 5 }, display: "flex", flexDirection: "column", width: "100%" }}>

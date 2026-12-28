@@ -176,6 +176,77 @@ describe("DetailTicketPage: errores de carga", () => {
     expect(screen.queryByText("No hay mensajes aún.")).not.toBeInTheDocument();
   });
 
+  it("si falla la página 2 del historial, hacer scroll no salta esa página y reintentar la repite", async () => {
+    const user = userEvent.setup();
+    const fullPage = Array.from({ length: 10 }, (_, i) => ({ ...message, id: 100 + i, content: `Mensaje ${i}` }));
+    let failPage1 = true;
+    ticketMessageService.getMessagesByTicketId.mockImplementation((_id, page) => {
+      if (page === 0) return Promise.resolve(fullPage);
+      if (failPage1) return Promise.reject({ friendlyMessage: "Fallo página 2" });
+      return Promise.resolve([{ ...message, id: 200, content: "Mensaje de la página 2" }]);
+    });
+    renderPage();
+    expect(await screen.findByText("Mensaje 0")).toBeInTheDocument();
+
+    const pagesRequested = () => ticketMessageService.getMessagesByTicketId.mock.calls.map((c) => c[1]);
+    const scrollUntilRequested = () => {
+      const before = pagesRequested().length;
+      let node = screen.getByText("Mensaje 0").parentElement;
+      while (node && pagesRequested().length === before) {
+        fireEvent.scroll(node);
+        node = node.parentElement;
+      }
+    };
+    scrollUntilRequested();
+    expect(await screen.findByRole("button", { name: "Reintentar" })).toBeInTheDocument();
+    expect(screen.queryByText("— Fin del historial —")).not.toBeInTheDocument();
+
+    // Scrolling again while the error is shown must not request page 3.
+    const node = screen.getByText("Mensaje 0").parentElement;
+    for (let n = node; n; n = n.parentElement) fireEvent.scroll(n);
+    expect(pagesRequested()).toEqual([0, 1]);
+
+    failPage1 = false;
+    await user.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("Mensaje de la página 2")).toBeInTheDocument();
+    expect(pagesRequested()).toEqual([0, 1, 1]);
+  });
+
+  it("si falla el refresco del historial tras enviar, reintentar sustituye el historial", async () => {
+    const user = userEvent.setup();
+    ticketMessageService.getMessagesByTicketId.mockResolvedValueOnce([message]);
+    ticketMessageService.getMessagesByTicketId.mockRejectedValueOnce({ friendlyMessage: "Fallo refresco" });
+    ticketMessageService.getMessagesByTicketId.mockResolvedValueOnce([{ ...message, id: 12, content: "Mensaje nuevo" }]);
+    ticketMessageService.createMessage.mockResolvedValue({});
+    renderPage();
+    expect(await screen.findByText("Mensaje de A")).toBeInTheDocument();
+
+    await user.type(screen.getByPlaceholderText("Escribe una respuesta..."), "Respuesta");
+    await user.click(screen.getByRole("button", { name: "Enviar respuesta" }));
+    await user.click(await screen.findByRole("button", { name: "Reintentar" }));
+
+    expect(await screen.findByText("Mensaje nuevo")).toBeInTheDocument();
+    expect(screen.queryByText("Mensaje de A")).not.toBeInTheDocument();
+  });
+
+  it("si falla un refresco del ticket ya cargado muestra el error de carga", async () => {
+    const user = userEvent.setup();
+    const refreshAndFail = async (error) => {
+      ticketService.getTicketById.mockResolvedValueOnce(ticket);
+      ticketService.getTicketById.mockRejectedValueOnce(error);
+      ticketService.changePriority.mockResolvedValue({});
+      renderPage();
+      await user.click(await screen.findByRole("button", { name: "Cambiar" }));
+      await user.click(screen.getByRole("radio", { name: /Alta/ }));
+      await user.click(screen.getByRole("button", { name: "Guardar Cambios" }));
+      await user.click(await screen.findByRole("button", { name: "Confirmar" }));
+    };
+
+    await refreshAndFail({ response: { status: 500 }, friendlyMessage: "Error del servidor" });
+    expect(await screen.findByRole("button", { name: "Reintentar" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Ticket A" })).not.toBeInTheDocument();
+  });
+
   it("si fallan las etiquetas el desplegable de añadir etiqueta avisa y está deshabilitado", async () => {
     const user = userEvent.setup();
     labelService.getActiveLabels.mockRejectedValue({ friendlyMessage: "Fallo etiquetas" });

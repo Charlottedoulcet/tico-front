@@ -17,7 +17,7 @@ const TopBar = ({ breadcrumbs = [] }) => {
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false); 
   const [hasMore, setHasMore] = useState(true);
-  const { page, handleScroll, scrollRef, canScroll, isAtBottom } = useInfiniteScroll(loading, hasMore, notifications);
+  const { page, handleScroll, scrollRef, canScroll, isAtBottom } = useInfiniteScroll(loading, hasMore && !loadError, notifications);
 
   const navigate = useNavigate();
   const open = Boolean(anchorEl);
