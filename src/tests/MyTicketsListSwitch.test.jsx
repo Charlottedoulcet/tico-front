@@ -9,6 +9,7 @@ import theme from "../styles/theme.js";
 import MyTickets from "../pages/MyTickets.jsx";
 import { useProgressiveFetch } from "../hooks/useProgressiveFetch.js";
 import { useUsers } from "../hooks/useUsers.js";
+import { useLabels } from "../hooks/useLabels.js";
 
 vi.mock("../services/ticketService", () => ({
   ticketService: {
@@ -19,11 +20,16 @@ vi.mock("../services/ticketService", () => ({
 }));
 
 vi.mock("../services/userService", () => ({
-  userService: { getAllUsers: vi.fn() },
+  userService: { getAllUsers: vi.fn(), createUser: vi.fn() },
+}));
+
+vi.mock("../services/labelService", () => ({
+  labelService: { getAllLabels: vi.fn(), createLabel: vi.fn() },
 }));
 
 import { ticketService } from "../services/ticketService";
 import { userService } from "../services/userService";
+import { labelService } from "../services/labelService";
 
 const deferred = () => {
   let resolve;
@@ -258,16 +264,16 @@ describe("MyTickets: aislamiento de orden y búsqueda entre listas", () => {
     await user.click(screen.getByRole("link", { name: "ir asignados" }));
     await screen.findAllByText("Asignado uno");
 
+    // Focus is on the clicked link; tab through the next link and the search box.
     await user.tab();
     await user.tab();
     await user.tab();
-    sortSelect().focus();
     expect(sortSelect()).toHaveFocus();
     await user.keyboard("{Enter}");
-    const option = await screen.findByRole("option", { name: "Mayor prioridad" });
-    await user.click(option);
+    await screen.findByRole("listbox");
+    await user.keyboard("{ArrowDown}{Enter}");
 
-    expect(sortSelect()).toHaveTextContent("Mayor prioridad");
+    await waitFor(() => expect(sortSelect()).toHaveTextContent("Más antiguos"));
   });
 });
 
@@ -305,15 +311,39 @@ describe("useProgressiveFetch", () => {
     expect(result.current.isSyncing).toBe(false);
   });
 
-  it("useUsers sigue cargando todas las páginas", async () => {
+  it("useUsers carga todas las páginas y recarga tras crear un usuario", async () => {
+    let version = 0;
     userService.getAllUsers.mockImplementation(async (page) =>
       page === 0
         ? Array.from({ length: 20 }, (_, i) => ({ id: i, isActive: true }))
-        : [{ id: 100, isActive: false }]
+        : [{ id: 100 + version, isActive: false }]
     );
+    userService.createUser.mockImplementation(async () => { version = 1; });
     const { result } = renderHook(() => useUsers(), { wrapper });
 
     await waitFor(() => expect(result.current.users).toHaveLength(21));
-    expect(result.current.inactiveUsers).toHaveLength(1);
+    expect(result.current.inactiveUsers.map((u) => u.id)).toEqual([100]);
+
+    await act(async () => { await result.current.createUser({ name: "Nuevo" }); });
+    await waitFor(() => expect(result.current.inactiveUsers.map((u) => u.id)).toEqual([101]));
+    expect(result.current.users).toHaveLength(21);
+  });
+
+  it("useLabels carga todas las páginas y recarga tras crear una etiqueta", async () => {
+    let version = 0;
+    labelService.getAllLabels.mockImplementation(async (page) =>
+      page === 0
+        ? Array.from({ length: 20 }, (_, i) => ({ id: i, active: true }))
+        : [{ id: 100 + version, active: false }]
+    );
+    labelService.createLabel.mockImplementation(async () => { version = 1; });
+    const { result } = renderHook(() => useLabels(), { wrapper });
+
+    await waitFor(() => expect(result.current.activeLabels).toHaveLength(20));
+    await waitFor(() => expect(result.current.inactiveLabels.map((l) => l.id)).toEqual([100]));
+
+    await act(async () => { await result.current.createLabel({ name: "Nueva", color: "#fff" }); });
+    await waitFor(() => expect(result.current.inactiveLabels.map((l) => l.id)).toEqual([101]));
+    expect(result.current.activeLabels).toHaveLength(20);
   });
 });

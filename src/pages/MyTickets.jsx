@@ -9,7 +9,7 @@ import { TICKET_STATUS } from "../utils/enums";
 import LoadingScreen from "../components/common/LoadingScreen";
 import { useProgressiveFetch } from "../hooks/useProgressiveFetch";
 
-const MyTickets = ({ viewType = "default" }) => {
+const MyTicketsContent = ({ viewType = "default" }) => {
   const navigate = useNavigate();
 
   const fetchFn = useCallback((page, size) => {
@@ -49,7 +49,7 @@ const MyTickets = ({ viewType = "default" }) => {
   const buttonText = viewType === "default" ? "Nuevo ticket" : null;
 
   return (
-    <Box key={viewType}>
+    <Box>
       {loading ? (
          <LoadingScreen />
       ) : (
@@ -84,4 +84,9 @@ const MyTickets = ({ viewType = "default" }) => {
     </Box>
   );
 };
+
+// Keyed by viewType so the fetch state and the tables reset together when the list changes.
+const MyTickets = ({ viewType = "default" }) => (
+  <MyTicketsContent key={viewType} viewType={viewType} />
+);
 export default MyTickets;
