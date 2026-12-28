@@ -195,3 +195,28 @@ describe("CreateTicketForm", () => {
     });
   });
 });
+
+describe("CreateTicketForm: error al cargar etiquetas", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("avisa de que no se han podido cargar las etiquetas y deshabilita el desplegable", async () => {
+    labelService.getActiveLabels.mockRejectedValue(new Error("boom"));
+    renderCreateTicketForm();
+
+    expect(await screen.findByText("No se han podido cargar las etiquetas.")).toBeInTheDocument();
+    const [labelSelect] = screen.getAllByRole("combobox");
+    expect(labelSelect).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("con las etiquetas cargadas no hay aviso y el desplegable está habilitado", async () => {
+    labelService.getActiveLabels.mockResolvedValue(mockLabels);
+    renderCreateTicketForm();
+    await waitFor(() => expect(labelService.getActiveLabels).toHaveBeenCalled());
+
+    expect(screen.queryByText("No se han podido cargar las etiquetas.")).not.toBeInTheDocument();
+    const [labelSelect] = screen.getAllByRole("combobox");
+    expect(labelSelect).not.toHaveAttribute("aria-disabled", "true");
+  });
+});
