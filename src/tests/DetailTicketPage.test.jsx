@@ -227,3 +227,67 @@ describe("DetailTicketPage al cambiar de ticket", () => {
     expect(screen.getByRole("heading", { name: "Ticket A" })).toBeInTheDocument();
   });
 });
+
+describe("DetailTicketPage al guardar etiquetas y prioridad", () => {
+  const INACTIVE = { id: 7, name: "Vieja", isActive: false };
+  const ERROR_TEXT = "No se han podido guardar todos los cambios.";
+  const SUCCESS_TEXT = "Atributos actualizados con éxito";
+  const withLabel = { ...makeTicket(2, "Ticket B"), labels: [INACTIVE] };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useAuth.mockReturnValue({ user: admin });
+    ticketService.getTicketById.mockImplementation((id) =>
+      Promise.resolve(id === "2" ? withLabel : TICKETS[id])
+    );
+    ticketMessageService.getMessagesByTicketId.mockImplementation((id) =>
+      Promise.resolve(MESSAGES[id])
+    );
+    ticketService.changePriority.mockResolvedValue({});
+    ticketService.removeLabel.mockResolvedValue({});
+  });
+
+  // The panel form is filled by the reset-on-ticket-change logic, so the
+  // ticket is opened by navigating to it, as in the tests above.
+  const editAndSave = async (user, { changePriority = false } = {}) => {
+    await goToB();
+    expect(await screen.findByRole("heading", { name: "Ticket B" })).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Cambiar" }));
+    if (changePriority) await user.click(screen.getByRole("radio", { name: /Alta/ }));
+    // The delete icon of the chip is the only way to remove a label.
+    await user.click(screen.getByTestId("CancelIcon"));
+    await user.click(screen.getByRole("button", { name: "Guardar Cambios" }));
+    await user.click(await screen.findByRole("button", { name: "Confirmar" }));
+  };
+
+  it("quita una etiqueta inactiva con su id y muestra el éxito", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await editAndSave(user);
+
+    expect(await screen.findByText(SUCCESS_TEXT)).toBeInTheDocument();
+    expect(ticketService.removeLabel).toHaveBeenCalledWith(2, 7);
+    expect(screen.queryByText(ERROR_TEXT)).not.toBeInTheDocument();
+  });
+
+  it("si la baja de la etiqueta falla, muestra el error, sale de edición y enseña lo guardado", async () => {
+    const user = userEvent.setup();
+    ticketService.removeLabel.mockRejectedValue({ friendlyMessage: "otro texto" });
+    let loadsOfB = 0;
+    ticketService.getTicketById.mockImplementation((id) => {
+      if (id !== "2") return Promise.resolve(TICKETS[id]);
+      loadsOfB += 1;
+      return Promise.resolve(loadsOfB === 1 ? withLabel : { ...withLabel, priority: "HIGH" });
+    });
+    renderPage();
+    await editAndSave(user, { changePriority: true });
+
+    expect(await screen.findByText(ERROR_TEXT)).toBeInTheDocument();
+    expect(screen.queryByText(SUCCESS_TEXT)).not.toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Cambiar" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Guardar Cambios" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("CancelIcon")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Vieja").length).toBeGreaterThan(0);
+    expect(screen.getByRole("radio", { name: /Alta/ })).toBeChecked();
+  });
+});
