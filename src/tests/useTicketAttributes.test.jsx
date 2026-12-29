@@ -30,6 +30,7 @@ const THIRD = { id: 3, name: "Tercera", isActive: true };
 const ticket = {
   id: 10,
   priority: "MEDIUM",
+  version: 5,
   labels: [INACTIVE, OLD_ACTIVE],
 };
 
@@ -71,7 +72,7 @@ describe("useTicketAttributes.confirmUpdate", () => {
 
     await act(() => result.current.confirmUpdate());
 
-    expect(ticketService.removeLabel).toHaveBeenCalledWith(10, 7);
+    expect(ticketService.removeLabel).toHaveBeenCalledWith(10, 7, 5);
     expect(await screen.findByText(SUCCESS_TEXT)).toBeInTheDocument();
     expect(screen.queryByText(ERROR_TEXT)).not.toBeInTheDocument();
   });
@@ -86,38 +87,23 @@ describe("useTicketAttributes.confirmUpdate", () => {
 
     await act(() => result.current.confirmUpdate());
 
-    expect(ticketService.changePriority).toHaveBeenCalledWith(10, "HIGH");
-    expect(ticketService.assignLabels).toHaveBeenCalledWith(10, [1]);
-    expect(ticketService.removeLabel).toHaveBeenCalledWith(10, 7);
+    expect(ticketService.changePriority).toHaveBeenCalledWith(10, "HIGH", 5);
+    expect(ticketService.assignLabels).toHaveBeenCalledWith(10, [1], 5);
+    expect(ticketService.removeLabel).toHaveBeenCalledWith(10, 7, 5);
     expect(onRefresh).toHaveBeenCalledTimes(1);
     expect(await screen.findAllByText(SUCCESS_TEXT)).toHaveLength(1);
     expect(screen.queryByText(ERROR_TEXT)).not.toBeInTheDocument();
   });
 
-  it("si una petición falla, espera a las demás, refresca, muestra solo el error y no lanza", async () => {
-    const slow = deferred();
+  it("si una petición falla (no 409) refresca, muestra solo el error genérico y no lanza", async () => {
     ticketService.changePriority.mockRejectedValue({ friendlyMessage: "otro texto" });
-    ticketService.removeLabel.mockReturnValue(slow.promise);
     const { result, onRefresh } = await setup();
     act(() => {
       result.current.setFormData((prev) => ({ ...prev, priority: "HIGH" }));
     });
     act(() => result.current.removeLabel("Vieja"));
 
-    let finished = false;
-    let outcome;
-    act(() => {
-      outcome = result.current.confirmUpdate().then(
-        () => { finished = true; return "ok"; },
-        () => { finished = true; return "threw"; }
-      );
-    });
-    await act(async () => { await Promise.resolve(); });
-    expect(finished).toBe(false);
-    expect(onRefresh).not.toHaveBeenCalled();
-
-    await act(async () => slow.resolve({}));
-    expect(await outcome).toBe("ok");
+    await act(() => result.current.confirmUpdate());
 
     expect(onRefresh).toHaveBeenCalledTimes(1);
     expect(await screen.findByText(ERROR_TEXT)).toBeInTheDocument();
@@ -126,37 +112,95 @@ describe("useTicketAttributes.confirmUpdate", () => {
     expect(result.current.isUpdating).toBe(false);
   });
 
-  it("con dos etiquetas añadidas, si una falla espera a que termine la otra antes de refrescar", async () => {
+  it("envía prioridad, altas y bajas una tras otra, cada una con la versión devuelta por la anterior", async () => {
+    const order = [];
     const slow = deferred();
+    ticketService.changePriority.mockImplementation(() => {
+      order.push("priority");
+      return slow.promise;
+    });
+    ticketService.assignLabels.mockImplementation(async () => {
+      order.push("add");
+      return [{ version: 8 }];
+    });
+    ticketService.removeLabel.mockImplementation(async () => {
+      order.push("remove");
+      return { version: 9 };
+    });
+    const { result } = await setup();
+    act(() => {
+      result.current.setFormData((prev) => ({ ...prev, priority: "HIGH" }));
+      result.current.addLabel("Nueva");
+    });
+    act(() => result.current.removeLabel("Vieja"));
+
+    let outcome;
+    act(() => {
+      outcome = result.current.confirmUpdate();
+    });
+    await act(async () => { await Promise.resolve(); });
+    // Nothing else starts while the first call is pending.
+    expect(order).toEqual(["priority"]);
+    expect(ticketService.changePriority).toHaveBeenCalledWith(10, "HIGH", 5);
+
+    await act(async () => slow.resolve({ version: 6 }));
+    await act(() => outcome);
+
+    expect(order).toEqual(["priority", "add", "remove"]);
+    expect(ticketService.assignLabels).toHaveBeenCalledWith(10, [1], 6);
+    expect(ticketService.removeLabel).toHaveBeenCalledWith(10, 7, 8);
+  });
+
+  it("encadena la versión entre varias altas de etiqueta", async () => {
     labelService.getActiveLabels.mockResolvedValue([ACTIVE, OLD_ACTIVE, THIRD]);
-    ticketService.assignLabels.mockImplementation((_ticketId, ids) =>
-      ids[0] === ACTIVE.id ? Promise.reject(new Error("fallo")) : slow.promise
-    );
-    const { result, onRefresh } = await setup();
+    ticketService.assignLabels.mockImplementation(async (_t, ids) => [{ version: 20 + ids[0] }]);
+    const { result } = await setup();
     act(() => {
       result.current.addLabel("Nueva");
       result.current.addLabel("Tercera");
     });
 
-    let finished = false;
-    let outcome;
+    await act(() => result.current.confirmUpdate());
+
+    expect(ticketService.assignLabels).toHaveBeenNthCalledWith(1, 10, [1], 5);
+    expect(ticketService.assignLabels).toHaveBeenNthCalledWith(2, 10, [3], 21);
+  });
+
+  it("en un 409 muestra el aviso, no envía más llamadas y no refresca", async () => {
+    labelService.getActiveLabels.mockResolvedValue([ACTIVE, OLD_ACTIVE, THIRD]);
+    ticketService.assignLabels.mockRejectedValue({ response: { status: 409 }, friendlyMessage: "otro" });
+    const { result, onRefresh } = await setup();
     act(() => {
-      outcome = result.current.confirmUpdate().then(() => { finished = true; });
+      result.current.addLabel("Nueva");
+      result.current.addLabel("Tercera");
     });
-    await act(async () => { await Promise.resolve(); });
+    act(() => result.current.removeLabel("Vieja"));
 
-    expect(ticketService.assignLabels).toHaveBeenCalledWith(10, [1]);
-    expect(ticketService.assignLabels).toHaveBeenCalledWith(10, [3]);
-    expect(finished).toBe(false);
-    expect(onRefresh).not.toHaveBeenCalled();
+    await act(() => result.current.confirmUpdate());
 
-    await act(async () => slow.resolve({}));
-    await outcome;
-
-    expect(onRefresh).toHaveBeenCalledTimes(1);
-    expect(await screen.findByText(ERROR_TEXT)).toBeInTheDocument();
+    expect(await screen.findByText("El ticket ha cambiado. Recárgalo antes de guardar.")).toBeInTheDocument();
+    expect(screen.queryByText(ERROR_TEXT)).not.toBeInTheDocument();
     expect(screen.queryByText(SUCCESS_TEXT)).not.toBeInTheDocument();
-    expect(result.current.isUpdating).toBe(false);
+    expect(ticketService.assignLabels).toHaveBeenCalledTimes(1);
+    expect(ticketService.removeLabel).not.toHaveBeenCalled();
+    expect(onRefresh).not.toHaveBeenCalled();
+    expect(result.current.formData.priority).toBe("MEDIUM");
+    expect(result.current.formData.labels.map((l) => l.name)).toEqual(["Actual", "Nueva", "Tercera"]);
+  });
+
+  it("un 409 tras guardar la prioridad no envía las etiquetas ni refresca", async () => {
+    ticketService.removeLabel.mockRejectedValue({ response: { status: 409 } });
+    const { result, onRefresh } = await setup();
+    act(() => {
+      result.current.setFormData((prev) => ({ ...prev, priority: "HIGH" }));
+    });
+    act(() => result.current.removeLabel("Vieja"));
+
+    await act(() => result.current.confirmUpdate());
+
+    expect(ticketService.changePriority).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText("El ticket ha cambiado. Recárgalo antes de guardar.")).toBeInTheDocument();
+    expect(onRefresh).not.toHaveBeenCalled();
   });
 
   it("si no se conoce el id de una etiqueta añadida, muestra el error y no el éxito", async () => {

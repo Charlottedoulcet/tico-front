@@ -2,7 +2,7 @@ import React from "react";
 import { describe, it, expect, vi, beforeEach, beforeAll, afterEach, afterAll } from "vitest";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { render, screen, act, waitFor } from "@testing-library/react";
+import { render, screen, act, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route, Link } from "react-router-dom";
 import { SnackbarProvider } from "notistack";
@@ -29,6 +29,7 @@ vi.mock("../services/ticketService", () => ({
     assignAdmin: vi.fn(),
   },
   reopenTicket: vi.fn(),
+  closeTicket: vi.fn(),
 }));
 
 vi.mock("../services/ticketMessageService", () => ({
@@ -47,7 +48,7 @@ vi.mock("../services/userService", () => ({
 }));
 
 import { useAuth } from "../context/useAuth.js";
-import { ticketService } from "../services/ticketService";
+import { ticketService, reopenTicket, closeTicket } from "../services/ticketService";
 import { userService } from "../services/userService";
 import { ticketMessageService } from "../services/ticketMessageService";
 
@@ -58,6 +59,7 @@ const makeTicket = (id, title) => ({
   title,
   description: `Descripcion ${title}`,
   status: "OPEN",
+  version: 4,
   priority: "MEDIUM",
   labels: [],
   createdAt: "2025-01-01T10:00:00Z",
@@ -325,7 +327,7 @@ describe("DetailTicketPage al guardar etiquetas y prioridad", () => {
     await editAndSave(user);
 
     expect(await screen.findByText(SUCCESS_TEXT)).toBeInTheDocument();
-    expect(ticketService.removeLabel).toHaveBeenCalledWith(2, 7);
+    expect(ticketService.removeLabel).toHaveBeenCalledWith(2, 7, 4);
     expect(screen.queryByText(ERROR_TEXT)).not.toBeInTheDocument();
   });
 
@@ -362,7 +364,7 @@ describe("DetailTicketPage al guardar etiquetas y prioridad", () => {
     await editAndSave(user);
 
     expect(await screen.findByText(ERROR_TEXT)).toBeInTheDocument();
-    expect(ticketService.removeLabel).toHaveBeenCalledWith(2, 7);
+    expect(ticketService.removeLabel).toHaveBeenCalledWith(2, 7, 4);
     expect(screen.queryByText(SUCCESS_TEXT)).not.toBeInTheDocument();
   });
 });
@@ -423,7 +425,7 @@ describe("DetailTicketPage al asignar administrador con más de 20 admins", () =
 
     await user.click(screen.getByRole("option", { name: "Admin 45" }));
     await user.click(screen.getByRole("button", { name: "Guardar" }));
-    await waitFor(() => expect(ticketService.assignAdmin).toHaveBeenCalledWith(1, 45));
+    await waitFor(() => expect(ticketService.assignAdmin).toHaveBeenCalledWith(1, 45, 4));
   });
 
   it("si falla una página muestra el error y deshabilita el select sin lista parcial", async () => {
@@ -457,5 +459,101 @@ describe("DetailTicketPage al asignar administrador con más de 20 admins", () =
     expect(screen.queryAllByRole("option")).toHaveLength(0);
     await user.keyboard("{Escape}");
     expect(await screen.findByRole("button", { name: "Guardar" })).toBeDisabled();
+  });
+});
+
+
+describe("DetailTicketPage envía la versión cargada y avisa de los conflictos", () => {
+  const CONFLICT = "El ticket ha cambiado. Recárgalo antes de guardar.";
+  const conflict = { response: { status: 409 }, friendlyMessage: "otro texto" };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useAuth.mockReturnValue({ user: admin });
+    ticketService.getTicketById.mockImplementation((id) =>
+      Promise.resolve({ ...TICKETS[id], version: 9 })
+    );
+    ticketMessageService.getMessagesByTicketId.mockImplementation((id) =>
+      Promise.resolve(MESSAGES[id])
+    );
+  });
+
+  it("al cerrar el ticket envía la versión que devolvió la carga", async () => {
+    const user = userEvent.setup();
+    closeTicket.mockResolvedValue({});
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Cerrar ticket" }));
+    await user.type(await screen.findByRole("textbox", { name: /Mensaje de cierre/ }), "Resuelto");
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cerrar ticket" }));
+
+    await waitFor(() => expect(closeTicket).toHaveBeenCalledWith(1, "Resuelto", 9));
+  });
+
+  it("al reabrir con un 409 muestra el aviso y no recarga el ticket", async () => {
+    const user = userEvent.setup();
+    ticketService.getTicketById.mockImplementation((id) =>
+      Promise.resolve({ ...TICKETS[id], status: "CLOSED", version: 9 })
+    );
+    reopenTicket.mockRejectedValue(conflict);
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Reabrir Ticket" }));
+    await user.click(await screen.findByRole("button", { name: "Confirmar" }));
+
+    expect(await screen.findByText(CONFLICT)).toBeInTheDocument();
+    expect(reopenTicket).toHaveBeenCalledWith(1, 9);
+    expect(screen.queryByText("otro texto")).not.toBeInTheDocument();
+    expect(ticketService.getTicketById).toHaveBeenCalledTimes(1);
+  });
+
+  it("al reabrir con otro error mantiene el texto anterior", async () => {
+    const user = userEvent.setup();
+    ticketService.getTicketById.mockImplementation((id) =>
+      Promise.resolve({ ...TICKETS[id], status: "CLOSED", version: 9 })
+    );
+    reopenTicket.mockRejectedValue({ friendlyMessage: "Fallo del servidor" });
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Reabrir Ticket" }));
+    await user.click(await screen.findByRole("button", { name: "Confirmar" }));
+
+    expect(await screen.findByText("Fallo del servidor")).toBeInTheDocument();
+    expect(screen.queryByText(CONFLICT)).not.toBeInTheDocument();
+  });
+
+  it("al asignar admin con un 409 muestra el aviso, mantiene el admin elegido y no recarga", async () => {
+    const user = userEvent.setup();
+    userService.getAllAdmins.mockResolvedValue([
+      { id: 1, name: "Admin" },
+      { id: 2, name: "Otro admin" },
+    ]);
+    ticketService.assignAdmin.mockRejectedValue(conflict);
+    renderPage();
+    const select = await screen.findByRole("combobox");
+    await waitFor(() => expect(select).toHaveTextContent("Admin"));
+    await user.click(select);
+    await user.click(await screen.findByRole("option", { name: "Otro admin" }));
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+
+    expect(await screen.findByText(CONFLICT)).toBeInTheDocument();
+    expect(ticketService.assignAdmin).toHaveBeenCalledWith(1, 2, 9);
+    expect(screen.getByRole("combobox")).toHaveTextContent("Otro admin");
+    expect(ticketService.getTicketById).toHaveBeenCalledTimes(1);
+  });
+
+  it("al asignar admin con otro error mantiene el texto anterior", async () => {
+    const user = userEvent.setup();
+    userService.getAllAdmins.mockResolvedValue([
+      { id: 1, name: "Admin" },
+      { id: 2, name: "Otro admin" },
+    ]);
+    ticketService.assignAdmin.mockRejectedValue({});
+    renderPage();
+    const select = await screen.findByRole("combobox");
+    await waitFor(() => expect(select).toHaveTextContent("Admin"));
+    await user.click(select);
+    await user.click(await screen.findByRole("option", { name: "Otro admin" }));
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+
+    expect(await screen.findByText("Error al reasignar administrador.")).toBeInTheDocument();
+    expect(screen.queryByText(CONFLICT)).not.toBeInTheDocument();
   });
 });
