@@ -14,8 +14,9 @@ const TicketResponseBox = ({ ticket, onMessageSent }) => {
   const ticketId = ticket?.id;
 
   const isAdmin = user?.roles?.includes("ROLE_ADMIN");
-  const isAssignedAdmin = isAdmin && ticket?.assignedToName === user?.name;
-  const isCreator = !isAdmin && ticket?.createdByName === user?.name;
+  const hasId = user?.id != null;
+  const isAssignedAdmin = isAdmin && hasId && ticket?.assignedToId != null && ticket.assignedToId === user.id;
+  const isCreator = !isAdmin && hasId && ticket?.createdById != null && ticket.createdById === user.id;
   const canRespond = isCreator || isAssignedAdmin;
  
 
