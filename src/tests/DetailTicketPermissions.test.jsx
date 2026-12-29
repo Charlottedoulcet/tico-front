@@ -93,10 +93,33 @@ describe("Permisos del detalle por id de usuario", () => {
     expect(screen.queryByRole("button", { name: "Reabrir mi ticket" })).not.toBeInTheDocument();
   });
 
-  it("el admin asignado (mismo id) ve la caja de respuesta y puede editar etiquetas y prioridad", () => {
+  it("el admin asignado (mismo id) ve la caja de respuesta y puede editar etiquetas y prioridad", async () => {
+    const user = userEvent.setup();
     renderAll(adminUser(), baseTicket);
     expect(replyBox()).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Cambiar" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Cambiar" }));
+    expect(screen.getByRole("button", { name: "Guardar Cambios" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /Alta/ })).toBeEnabled();
+    expect(screen.getByRole("combobox", { name: /Añadir etiqueta/ })).toBeInTheDocument();
+  });
+
+  it("un admin con otro id no puede entrar en edición de prioridad y etiquetas", async () => {
+    const user = userEvent.setup();
+    renderAll(adminUser({ id: 21 }), baseTicket);
+    await user.click(screen.getByRole("button", { name: "Cambiar" }));
+    expect(screen.queryByRole("button", { name: "Guardar Cambios" })).not.toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /Alta/ })).toBeDisabled();
+    expect(screen.queryByRole("combobox", { name: /Añadir etiqueta/ })).not.toBeInTheDocument();
+  });
+
+  it("un admin sin id no puede editar ni reasignar el ticket", async () => {
+    const user = userEvent.setup();
+    const noIds = { ...baseTicket, assignedToId: undefined };
+    renderAll(adminUser({ id: undefined }), noIds);
+    expect(screen.queryByText("ASIGNAR ADMINISTRADOR")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Guardar" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cambiar" }));
+    expect(screen.queryByRole("button", { name: "Guardar Cambios" })).not.toBeInTheDocument();
   });
 
   it("el admin asignado (mismo id) puede abrir el cierre del ticket", async () => {

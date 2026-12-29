@@ -13,7 +13,7 @@ const TicketSidebar = ({ ticket, isAdmin, currentUser, onRefresh }) => {
 
   return (
         <Stack spacing={2}>
-            {isAdmin && (
+            {isAdmin && hasId && (
                 <AssignAdminPanel ticket={ticket} onRefresh={onRefresh} />
             )}
             {isAdmin && (
