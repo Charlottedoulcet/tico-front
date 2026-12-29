@@ -277,7 +277,7 @@ describe("DetailTicketPage mensaje de cierre", () => {
     await openWith(withClosing("linea uno\nlinea dos <b>negrita</b>"));
 
     const text = screen.getByText(/linea uno/);
-    expect(text).toHaveTextContent("linea uno\nlinea dos <b>negrita</b>");
+    expect(text.textContent).toBe("linea uno\nlinea dos <b>negrita</b>");
     expect(text).toHaveStyle({ whiteSpace: "pre-line" });
     expect(text.querySelector("b")).toBeNull();
   });

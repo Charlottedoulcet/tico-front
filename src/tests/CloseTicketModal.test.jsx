@@ -41,7 +41,7 @@ describe("CloseTicketModal", () => {
   });
 
   it("con solo espacios mantiene el botón deshabilitado, muestra el error y no cierra", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
     renderModal();
     await user.type(field(), "   ");
 

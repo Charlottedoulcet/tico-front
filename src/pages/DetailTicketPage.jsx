@@ -4,13 +4,14 @@ import React, { useEffect, useState, useCallback } from "react";
 import { useAuth } from "../context/useAuth";
 import { ticketService } from "../services/ticketService";
 import TicketDescription from "../components/detailTicket/TicketDescription";
+import TicketClosingMessage from "../components/detailTicket/TicketClosingMessage";
 import TicketHistory from "../components/detailTicket/TicketHistory";
 import TicketResponseBox from "../components/detailTicket/TicketResponseBox";
 import TicketSidebar from "../components/detailTicket/TicketSidebar";
 import PageHeader from "../components/common/PageHeader";
 import EnumChip from "../components/common/EnumChip";
 import LabelChip from "../components/common/LabelChip";
-import { STATUS_CONFIG, USER_ROLES, PRIORITY_CONFIG } from "../utils/enums";
+import { STATUS_CONFIG, USER_ROLES, PRIORITY_CONFIG, TICKET_STATUS } from "../utils/enums";
 import { useSnackbar } from "notistack";
 import LoadingScreen from "../components/common/LoadingScreen";
 import LoadError from "../components/common/LoadError";
@@ -92,6 +93,9 @@ const DetailTicketContent = ({ id }) => {
             <Box sx={{ flex: { md: "0 0 75%" }, minWidth: 0 }}>
               <Stack spacing={2}>
                 <TicketDescription description={ticket.description} createdAt={ticket.createdAt} />
+                {ticket.status === TICKET_STATUS.CLOSED && ticket.closingMessage?.trim() && (
+                  <TicketClosingMessage closingMessage={ticket.closingMessage} />
+                )}
                 <TicketHistory ticketId={id} refreshTrigger={refreshTrigger} />
                 <TicketResponseBox 
                   ticket={ticket} 
