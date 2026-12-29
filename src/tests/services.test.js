@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll } from "vitest";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 
@@ -57,17 +57,11 @@ describe("services: cada función resuelve al cuerpo de la respuesta", () => {
     const items = [{ id: 1 }, { id: 2 }];
     respond("get", "/api/users", page(items));
     respond("get", "/api/users/admins", page(items));
-    respond("get", "/api/tickets/my-tickets", page(items));
-    respond("get", "/api/tickets/assigned", page(items));
-    respond("get", "/api/tickets", page(items));
     respond("get", "/api/labels", page(items));
 
     for (const call of [
       userService.getAllUsers,
       userService.getAllAdmins,
-      ticketService.getMyTickets,
-      ticketService.getAssignedTickets,
-      ticketService.getAllTickets,
       labelService.getAllLabels,
     ]) {
       await expect(call()).resolves.toEqual(items);
@@ -132,6 +126,75 @@ describe("services: cada función resuelve al cuerpo de la respuesta", () => {
   it("un fallo sigue rechazando con el error de axios con friendlyMessage", async () => {
     respond("get", "/api/tickets/1/detail", { mensaje: "No existe" }, { status: 404 });
     await expect(ticketService.getTicketById(1)).rejects.toMatchObject({ friendlyMessage: "No existe" });
+  });
+});
+
+describe("ticketService: listas de tickets paginadas en el servidor", () => {
+  const seen = [];
+  const answer = { content: [{ id: 1 }], totalElements: 23 };
+
+  beforeEach(() => {
+    seen.length = 0;
+    for (const path of ["/api/tickets", "/api/tickets/my-tickets", "/api/tickets/assigned"]) {
+      server.use(
+        http.get(`${BASE}${path}`, ({ request }) => {
+          const url = new URL(request.url);
+          seen.push({ path: url.pathname, query: Object.fromEntries(url.searchParams) });
+          return HttpResponse.json(answer);
+        })
+      );
+    }
+  });
+
+  it.each([
+    ["getMyTickets", "/api/tickets/my-tickets"],
+    ["getAssignedTickets", "/api/tickets/assigned"],
+    ["getAllTickets", "/api/tickets"],
+  ])("%s envía los parámetros y devuelve la página completa", async (fn, path) => {
+    const result = await ticketService[fn]({
+      page: 2,
+      size: 5,
+      sort: "updatedAt,desc",
+      status: "OPEN,IN_PROGRESS",
+      search: "login",
+      unassigned: true,
+      priority: "HIGH",
+      labelId: 4,
+      assigneeId: 9,
+    });
+
+    expect(result).toEqual(answer);
+    expect(seen).toEqual([
+      {
+        path,
+        query: {
+          page: "2",
+          size: "5",
+          sort: "updatedAt,desc",
+          status: "OPEN,IN_PROGRESS",
+          search: "login",
+          unassigned: "true",
+          priority: "HIGH",
+          labelId: "4",
+          assigneeId: "9",
+        },
+      },
+    ]);
+  });
+
+  it("omite los parámetros vacíos o sin definir", async () => {
+    await ticketService.getMyTickets({
+      page: 0,
+      size: 5,
+      sort: undefined,
+      status: "",
+      search: null,
+      unassigned: undefined,
+      priority: undefined,
+    });
+
+    expect(seen).toHaveLength(1);
+    expect(seen[0].query).toEqual({ page: "0", size: "5" });
   });
 });
 

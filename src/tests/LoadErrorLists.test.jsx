@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, act, waitFor, renderHook } from "@testing-library/react";
+import { render, screen, act, within, waitFor, renderHook } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route, Link } from "react-router-dom";
 import { SnackbarProvider } from "notistack";
@@ -95,56 +95,65 @@ describe("LoadError", () => {
   });
 });
 
+const ACTIVE = "OPEN,IN_PROGRESS";
+
+const serve = (rows) => (params = {}) => {
+  const { page = 0, size = 20, status } = params;
+  const list = status ? rows.filter((t) => status.split(",").includes(t.status)) : rows;
+  return Promise.resolve({ content: list.slice(page * size, (page + 1) * size), totalElements: list.length });
+};
+
+const reqs = (method) => ticketService[method].mock.calls.map(([params]) => params);
+const tableReqs = (method, status) => reqs(method).filter((p) => p.size === 5 && p.status === status);
+
+const ROWS = [
+  ...Array.from({ length: 12 }, (_, i) => makeTicket(i + 1, `Ticket ${i + 1}`)),
+  makeTicket(30, "Cerrado 30", { status: "CLOSED" }),
+];
+
 describe("MyTickets: error de carga", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
   it.each([
-    ["default", "getMyTickets", "Mis tickets"],
-    ["assigned", "getAssignedTickets", "Tickets Asignados"],
-    ["all", "getAllTickets", "Todos los tickets"],
-  ])("vista %s: solo muestra el error si falla la página 0", async (viewType, method, title) => {
+    ["default", "getMyTickets"],
+    ["assigned", "getAssignedTickets"],
+    ["all", "getAllTickets"],
+  ])("vista %s: muestra el error con Reintentar si falla la primera página", async (viewType, method) => {
     ticketService[method].mockRejectedValue({ friendlyMessage: "Fallo" });
     render(wrap(<MyTickets viewType={viewType} />));
 
-    expect(await screen.findByRole("button", { name: "Reintentar" })).toBeInTheDocument();
-    expectErrorView();
-    expect(screen.queryByText(/tickets activos/)).not.toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Estadísticas de tickets" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("table")).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: title })).not.toBeInTheDocument();
-    expect(screen.queryByText("Abiertos")).not.toBeInTheDocument();
+    expect((await screen.findAllByRole("button", { name: "Reintentar" }))[0]).toBeInTheDocument();
+    expect(screen.getAllByText(MESSAGE)[0]).toHaveAttribute("role", "alert");
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
   });
 
-  it("si falla la página 1 no queda ningún dato parcial", async () => {
-    const fullPage = Array.from({ length: 20 }, (_, i) => makeTicket(100 + i, `Parcial ${i}`));
-    ticketService.getMyTickets.mockImplementation((page) =>
-      page === 0 ? Promise.resolve(fullPage) : Promise.reject({ friendlyMessage: "Fallo" })
+  it("mientras carga la primera página muestra la pantalla de carga", async () => {
+    const pending = deferred();
+    ticketService.getMyTickets.mockImplementation(() => pending.promise);
+    render(wrap(<MyTickets />));
+
+    expect(await screen.findByRole("progressbar")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByText(MESSAGE)).not.toBeInTheDocument();
+  });
+
+  it("Reintentar vuelve a pedir la primera página y muestra los datos reales", async () => {
+    const user = userEvent.setup();
+    const ok = serve(ROWS);
+    ticketService.getMyTickets.mockImplementation((params) =>
+      params.status === ACTIVE && params.size === 5 && tableReqs("getMyTickets", ACTIVE).length === 1
+        ? Promise.reject({ friendlyMessage: "Fallo" })
+        : ok(params)
     );
     render(wrap(<MyTickets />));
 
-    expect(await screen.findByRole("button", { name: "Reintentar" })).toBeInTheDocument();
-    expectErrorView();
-    expect(screen.queryByText(/Parcial/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/tickets activos/)).not.toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Estadísticas de tickets" })).not.toBeInTheDocument();
-  });
+    await user.click((await screen.findAllByRole("button", { name: "Reintentar" }))[0]);
 
-  it("Reintentar muestra la carga, vuelve a pedir los datos y muestra los reales", async () => {
-    const user = userEvent.setup();
-    ticketService.getMyTickets.mockRejectedValueOnce({ friendlyMessage: "Fallo" });
-    const retry = deferred();
-    ticketService.getMyTickets.mockImplementationOnce(() => retry.promise);
-    render(wrap(<MyTickets />));
-
-    await user.click(await screen.findByRole("button", { name: "Reintentar" }));
-    expect(ticketService.getMyTickets).toHaveBeenCalledTimes(2);
-    expect(screen.getByRole("progressbar")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Reintentar" })).not.toBeInTheDocument();
-
-    await act(async () => retry.resolve([makeTicket(1, "Real uno")]));
-    expect(await screen.findByText("1 tickets activos · 0 cerrados")).toBeInTheDocument();
+    await waitFor(() => expect(tableReqs("getMyTickets", ACTIVE)).toHaveLength(2));
+    expect(await screen.findByText("12 tickets activos · 1 cerrados")).toBeInTheDocument();
+    expect((await screen.findAllByText("Ticket 1"))[0]).toBeInTheDocument();
     expect(screen.queryByText(MESSAGE)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Reintentar" })).not.toBeInTheDocument();
   });
@@ -154,20 +163,105 @@ describe("MyTickets: error de carga", () => {
     ticketService.getMyTickets.mockRejectedValue({ friendlyMessage: "Fallo" });
     render(wrap(<MyTickets />));
 
-    await user.click(await screen.findByRole("button", { name: "Reintentar" }));
-    await waitFor(() => expect(ticketService.getMyTickets).toHaveBeenCalledTimes(2));
+    await user.click((await screen.findAllByRole("button", { name: "Reintentar" }))[0]);
+    await waitFor(() => expect(tableReqs("getMyTickets", ACTIVE)).toHaveLength(2));
 
-    expect(await screen.findByRole("button", { name: "Reintentar" })).toBeInTheDocument();
-    expectErrorView();
-    expect(screen.queryByText(/tickets activos/)).not.toBeInTheDocument();
+    expect((await screen.findAllByRole("button", { name: "Reintentar" }))[0]).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  });
+
+  it("si falla una tarjeta mantiene las otras cuentas y permite reintentar solo la que falló", async () => {
+    const user = userEvent.setup();
+    const ok = serve(ROWS);
+    let failCard = true;
+    ticketService.getMyTickets.mockImplementation((params) =>
+      failCard && params.size === 1 && params.status === "CLOSED"
+        ? Promise.reject({ friendlyMessage: "Fallo tarjeta" })
+        : ok(params)
+    );
+    render(wrap(<MyTickets />));
+
+    expect(await screen.findByText("Fallo tarjeta")).toBeInTheDocument();
+    const stats = screen.getByRole("region", { name: "Estadísticas de tickets" });
+    const card = (name) => within(stats).getByText(name).closest("article");
+    await waitFor(() => expect(card("Abiertos")).toHaveTextContent("12"));
+    expect(card("Cerrados")).toHaveTextContent("-");
+    expect((await screen.findAllByText("Ticket 1"))[0]).toBeInTheDocument();
+    expect((await screen.findAllByText("Cerrado 30"))[0]).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reintentar" })).not.toBeInTheDocument();
+
+    failCard = false;
+    const openRequests = () => ticketService.getMyTickets.mock.calls.filter(([p]) => p.size === 1 && p.status === "OPEN").length;
+    const before = openRequests();
+    await user.click(screen.getByRole("button", { name: "Reintentar contadores" }));
+
+    await waitFor(() => expect(card("Cerrados")).toHaveTextContent("1"));
+    expect(card("Abiertos")).toHaveTextContent("12");
+    expect(openRequests()).toBe(before);
+    expect(screen.queryByRole("button", { name: "Reintentar contadores" })).not.toBeInTheDocument();
+  });
+
+  it("si falla una página posterior avisa, la tabla afectada no muestra la página anterior y permite reintentar", async () => {
+    const user = userEvent.setup();
+    const ok = serve(ROWS);
+    let failPage = true;
+    ticketService.getMyTickets.mockImplementation((params) =>
+      failPage && params.page === 1 && params.status === ACTIVE ? Promise.reject({ friendlyMessage: "Fallo página" }) : ok(params)
+    );
+    render(wrap(<MyTickets />));
+    await screen.findAllByText("Ticket 1");
+    const activeTable = () => screen.getByRole("region", { name: "Tabla de Tickets activos" });
+
+    await user.click(within(activeTable()).getByRole("button", { name: "Go to page 2" }));
+
+    expect(await screen.findByText("Fallo página")).toBeInTheDocument();
+    expect(await within(activeTable()).findByRole("button", { name: "Reintentar" })).toBeInTheDocument();
+    expect(within(activeTable()).queryByText("Ticket 1")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Cerrado 30")[0]).toBeInTheDocument();
+
+    failPage = false;
+    await user.click(within(activeTable()).getByRole("button", { name: "Reintentar" }));
+
+    expect((await within(activeTable()).findAllByText("Ticket 6"))[0]).toBeInTheDocument();
+    expect(within(activeTable()).queryByRole("button", { name: "Reintentar" })).not.toBeInTheDocument();
+    expect(within(activeTable()).getByRole("button", { name: "page 2" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("mientras se reintenta una página fallida la tabla sigue mostrando el error y no la página anterior", async () => {
+    const user = userEvent.setup();
+    const ok = serve(ROWS);
+    const retry = deferred();
+    let failPage = true;
+    ticketService.getMyTickets.mockImplementation((params) => {
+      if (params.page === 1 && params.status === ACTIVE) {
+        return failPage ? Promise.reject({ friendlyMessage: "Fallo página" }) : retry.promise;
+      }
+      return ok(params);
+    });
+    render(wrap(<MyTickets />));
+    await screen.findAllByText("Ticket 1");
+    const activeTable = () => screen.getByRole("region", { name: "Tabla de Tickets activos" });
+
+    await user.click(within(activeTable()).getByRole("button", { name: "Go to page 2" }));
+    const retryButton = await within(activeTable()).findByRole("button", { name: "Reintentar" });
+    failPage = false;
+    await user.click(retryButton);
+
+    await waitFor(() => expect(tableReqs("getMyTickets", ACTIVE).filter((p) => p.page === 1)).toHaveLength(2));
+    expect(within(activeTable()).queryByText("Ticket 1")).not.toBeInTheDocument();
+    expect(within(activeTable()).getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
+
+    await act(async () => retry.resolve(await ok({ page: 1, size: 5, status: ACTIVE })));
+
+    expect((await within(activeTable()).findAllByText("Ticket 6"))[0]).toBeInTheDocument();
+    expect(within(activeTable()).queryByRole("button", { name: "Reintentar" })).not.toBeInTheDocument();
   });
 
   it("un fallo de la lista anterior no muestra error en la lista nueva", async () => {
     const user = userEvent.setup();
     const assigned = deferred();
-    const all = deferred();
     ticketService.getAssignedTickets.mockImplementation(() => assigned.promise);
-    ticketService.getAllTickets.mockImplementation(() => all.promise);
+    ticketService.getAllTickets.mockImplementation(serve([makeTicket(11, "Global uno")]));
     render(
       wrap(
         <>
@@ -183,12 +277,10 @@ describe("MyTickets: error de carga", () => {
     await user.click(screen.getByRole("link", { name: "ir todos" }));
 
     await act(async () => assigned.reject({ friendlyMessage: "Fallo asignados" }));
-    expect(screen.queryByText(MESSAGE)).not.toBeInTheDocument();
-    expect(screen.getByRole("progressbar")).toBeInTheDocument();
 
-    await act(async () => all.resolve([makeTicket(11, "Global uno")]));
-    expect(await screen.findAllByText("Global uno")).not.toHaveLength(0);
+    expect((await screen.findAllByText("Global uno"))[0]).toBeInTheDocument();
     expect(screen.queryByText(MESSAGE)).not.toBeInTheDocument();
+    expect(screen.queryByText("Fallo asignados")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Reintentar" })).not.toBeInTheDocument();
   });
 });

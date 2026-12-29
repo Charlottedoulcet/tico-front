@@ -1,7 +1,9 @@
-import { Paper, Box, TableContainer, Table, TableHead, TableRow, TableCell, TableBody, Pagination } from "@mui/material";
+import { Paper, Box, CircularProgress, TableContainer, Table, TableHead, TableRow, TableCell, TableBody, Pagination } from "@mui/material";
 import React, { useState } from "react";
 
-const DataTable = ({ columns, data, mobileRenderer, itemsPerPage, resetKey = data }) => {
+// Server mode: pass page (1-based), totalElements and onPageChange; data is already the visible page.
+const DataTable = ({ columns, data, mobileRenderer, itemsPerPage, resetKey = data, page, totalElements, onPageChange, loading = false }) => {
+  const isServerMode = totalElements !== undefined;
   const [currentPage, setCurrentPage] = useState(1);
   // Vuelve a la página 1 cuando cambia resetKey (por defecto el dataset: nuevo filtro/búsqueda),
   // ajustado durante el render en vez de en un efecto para evitar el
@@ -13,10 +15,12 @@ const DataTable = ({ columns, data, mobileRenderer, itemsPerPage, resetKey = dat
   }
 
   const isPaginated = Boolean(itemsPerPage);
-  const totalPages = isPaginated ? Math.ceil(data.length / itemsPerPage) : 1;
-  const visibleData = isPaginated
+  const totalPages = isPaginated ? Math.ceil((isServerMode ? totalElements : data.length) / itemsPerPage) : 1;
+  const pageData = isPaginated && !isServerMode
       ? data.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
       : data;
+  // While loading, rows of an earlier request are hidden; the paginator stays.
+  const visibleData = loading ? [] : pageData;
   return (
     <Box sx={{ width: '100%' }}>
       {mobileRenderer && (
@@ -52,12 +56,17 @@ const DataTable = ({ columns, data, mobileRenderer, itemsPerPage, resetKey = dat
               </TableBody>
           </Table>
       </TableContainer>
+      {loading && (
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
+              <CircularProgress size={28} aria-label="Cargando" />
+          </Box>
+      )}
       {isPaginated && totalPages > 1 && (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 2, borderTop: '1px solid', borderColor: 'border.soft' }}>
               <Pagination
                   count={totalPages}
-                  page={currentPage}
-                  onChange={(_, page) => setCurrentPage(page)}
+                  page={isServerMode ? page : currentPage}
+                  onChange={(_, newPage) => (isServerMode ? onPageChange(newPage) : setCurrentPage(newPage))}
                   color="primary"
                   size="small"
               />
