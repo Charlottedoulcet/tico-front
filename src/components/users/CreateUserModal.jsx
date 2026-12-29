@@ -40,6 +40,7 @@ const CreateUserModal = ({ open, onClose, onCreate, onError }) => {
     };
 
     const handleClose = () => {
+        if (submittingRef.current) return;
         setFormData({ name: "", email: "", roles: ["EMPLOYEE"] });
         setErrors({});
         onClose();

@@ -70,6 +70,24 @@ describe("CreateUserModal: envío", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
+  it("mientras onCreate está pendiente no se puede cerrar con el icono, el fondo ni Escape", async () => {
+    const pending = deferred();
+    const onCreate = vi.fn(() => pending.promise);
+    const { user, onClose } = setup(onCreate);
+    await fill(user);
+    await user.click(createButton());
+
+    await user.click(screen.getByTestId("CloseIcon"));
+    await user.click(document.querySelector(".MuiBackdrop-root"));
+    await user.keyboard("{Escape}");
+
+    expect(onClose).not.toHaveBeenCalled();
+    expect(nameBox()).toHaveValue("Ana");
+
+    await act(async () => pending.resolve());
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
   it("tras el éxito cierra una vez, reinicia el formulario y deja el botón libre", async () => {
     const onCreate = vi.fn().mockResolvedValue({});
     const { user, onClose, onError } = setup(onCreate);
