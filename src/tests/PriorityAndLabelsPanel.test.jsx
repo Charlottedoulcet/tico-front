@@ -88,7 +88,7 @@ describe("PriorityAndLabelsPanel", () => {
         ticketService.removeLabel.mockResolvedValue({});
     });
 
-    it("el botón Cancelar del diálogo cierra el diálogo y conserva las ediciones", async () => {
+    it("the dialog Cancelar button closes the dialog and keeps the edits", async () => {
         const user = userEvent.setup();
         renderPanel();
         const dialog = await editAndOpenDialog(user);
@@ -96,7 +96,7 @@ describe("PriorityAndLabelsPanel", () => {
         await expectEditsKept(user);
     });
 
-    it("Escape cierra el diálogo y conserva las ediciones", async () => {
+    it("Escape closes the dialog and keeps the edits", async () => {
         const user = userEvent.setup();
         renderPanel();
         await editAndOpenDialog(user);
@@ -104,7 +104,7 @@ describe("PriorityAndLabelsPanel", () => {
         await expectEditsKept(user);
     });
 
-    it("el control de cierre del diálogo conserva las ediciones", async () => {
+    it("the dialog close control keeps the edits", async () => {
         const user = userEvent.setup();
         renderPanel();
         const dialog = await editAndOpenDialog(user);
@@ -112,7 +112,7 @@ describe("PriorityAndLabelsPanel", () => {
         await expectEditsKept(user);
     });
 
-    it("pulsar el fondo del diálogo conserva las ediciones", async () => {
+    it("clicking the dialog backdrop keeps the edits", async () => {
         const user = userEvent.setup();
         renderPanel();
         await editAndOpenDialog(user);
@@ -120,18 +120,23 @@ describe("PriorityAndLabelsPanel", () => {
         await expectEditsKept(user);
     });
 
-    it("con teclado se llega a los botones del diálogo y Escape conserva las ediciones", async () => {
+    it("Tab reaches the dialog buttons and Escape keeps the edits and returns focus to the page", async () => {
         const user = userEvent.setup();
         renderPanel();
         const dialog = await editAndOpenDialog(user);
         await user.tab();
         await user.tab();
-        expect(dialog.contains(document.activeElement)).toBe(true);
+        expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+        await user.tab();
+        expect(within(dialog).getByRole("button", { name: "Confirmar" })).toHaveFocus();
         await user.keyboard("{Escape}");
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+        // Focus returns to the page control that opened the dialog.
+        expect(screen.getByRole("button", { name: "Guardar Cambios" })).toHaveFocus();
         await expectEditsKept(user);
     });
 
-    it("Confirmar guarda con los servicios, refresca y sale del modo edición", async () => {
+    it("Confirmar saves through the services, refreshes and leaves edit mode", async () => {
         const user = userEvent.setup();
         const { onRefresh } = renderPanel();
         const dialog = await editAndOpenDialog(user);
@@ -144,7 +149,7 @@ describe("PriorityAndLabelsPanel", () => {
         expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
 
-    it("el botón Cancelar bajo el formulario descarta las ediciones", async () => {
+    it("the Cancelar button under the form discards the edits", async () => {
         const user = userEvent.setup();
         renderPanel();
         await user.click(screen.getByRole("button", { name: "Cambiar" }));
@@ -155,7 +160,7 @@ describe("PriorityAndLabelsPanel", () => {
         expect(screen.getByText("Bug")).toBeInTheDocument();
     });
 
-    it("en un ticket cerrado el botón 'Ticket Cerrado' y los controles están deshabilitados", async () => {
+    it("on a closed ticket the 'Ticket Cerrado' button and the controls are disabled", async () => {
         const user = userEvent.setup({ pointerEventsCheck: 0 });
         renderPanel({ isClosed: true });
         const button = screen.getByRole("button", { name: "Ticket Cerrado" });
@@ -166,12 +171,12 @@ describe("PriorityAndLabelsPanel", () => {
         expect(screen.queryByRole("combobox", { name: /Añadir etiqueta/ })).not.toBeInTheDocument();
     });
 
-    it("con el ticket abierto y asignado el botón es 'Cambiar' y está habilitado", () => {
+    it("on an open assigned ticket the button reads 'Cambiar' and is enabled", () => {
         renderPanel();
         expect(screen.getByRole("button", { name: "Cambiar" })).toBeEnabled();
     });
 
-    it("mientras se guarda el botón principal está deshabilitado", async () => {
+    it("while saving the main button is disabled", async () => {
         const user = userEvent.setup();
         let release;
         const onRefresh = vi.fn(() => new Promise((res) => { release = res; }));
