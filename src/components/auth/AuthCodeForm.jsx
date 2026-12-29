@@ -7,6 +7,10 @@ import Alert from "@mui/material/Alert";
 import CircularProgress from "@mui/material/CircularProgress";
 import CodeInputs from "./CodeInputs";
 
+const GENERIC_ERROR = "Ha ocurrido un error. Inténtalo de nuevo.";
+
+const getServerMessage = (err) => err?.response?.data?.mensaje || "";
+
 export default function AuthCodeForm({ title, buttonLabel, submitFn, resendFn, successPath }) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -33,8 +37,8 @@ export default function AuthCodeForm({ title, buttonLabel, submitFn, resendFn, s
       await submitFn({ email, code: code.join(""), password, confirmPassword });
       navigate(successPath);
     } catch (err) {
-      const msg = err.response?.data?.message || "";
-      setError(msg || "Ha ocurrido un error. Inténtalo de nuevo.");
+      const msg = getServerMessage(err);
+      setError(msg || GENERIC_ERROR);
       if (msg.toLowerCase().includes("expirado")) {
         setCode(["", "", "", "", "", ""]);
       }
@@ -58,8 +62,8 @@ export default function AuthCodeForm({ title, buttonLabel, submitFn, resendFn, s
           return prev - 1;
         });
       }, 1000);
-    } catch {
-      setError("No se ha podido reenviar el código. Inténtalo más tarde.");
+    } catch (err) {
+      setError(getServerMessage(err) || GENERIC_ERROR);
     }
   };
 
