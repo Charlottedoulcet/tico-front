@@ -398,7 +398,7 @@ Todas las funciones de servicio usan `async/await` y devuelven el cuerpo de la r
 | Servicio                  | Descripción                                                                               |
 | ------------------------- | ----------------------------------------------------------------------------------------- |
 | `authService.js`          | Login                                                                                     |
-| `ticketService.js`        | CRUD completo de tickets + acciones (asignar, cerrar, reabrir, etiquetas)                 |
+| `ticketService.js`        | CRUD completo de tickets + acciones (asignar, cerrar, reabrir, etiquetas); cada cambio envía la `version` cargada y un 409 significa que el ticket ha cambiado |
 | `ticketMessageService.js` | Mensajes de un ticket                                                                     |
 | `labelService.js`         | CRUD etiquetas                                                                            |
 | `userService.js`          | Crear, listar, editar, activar/desactivar usuarios                                        |

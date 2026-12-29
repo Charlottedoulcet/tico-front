@@ -38,11 +38,11 @@ const AssignAdminPanel = ({ ticket, onRefresh }) => {
     const handleReassign = async () => {
         setIsUpdating(true);
         try {
-            await ticketService.assignAdmin(ticket.id, Number(assignedToId));
+            await ticketService.assignAdmin(ticket.id, Number(assignedToId), ticket.version);
             await onRefresh?.();
             enqueueSnackbar("Responsable actualizado correctamente.", { variant: "success" });
         } catch (error) {
-        enqueueSnackbar(error.friendlyMessage || "Error al reasignar administrador.", { variant: "error" });
+        enqueueSnackbar(error.response?.status === 409 ? "El ticket ha cambiado. Recárgalo antes de guardar." : error.friendlyMessage || "Error al reasignar administrador.", { variant: "error" });
         } finally {
             setIsUpdating(false);
         }

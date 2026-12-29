@@ -25,7 +25,7 @@ import { labelService } from "../services/labelService";
 
 const NUEVA = { id: 1, name: "Nueva", isActive: true };
 const BUG = { id: 2, name: "Bug", isActive: true };
-const ticket = { id: 10, priority: "MEDIUM", labels: [BUG] };
+const ticket = { id: 10, priority: "MEDIUM", version: 5, labels: [BUG] };
 
 const renderPanel = (props = {}) => {
     const onRefresh = props.onRefresh ?? vi.fn().mockResolvedValue(true);
@@ -142,9 +142,9 @@ describe("PriorityAndLabelsPanel", () => {
         const dialog = await editAndOpenDialog(user);
         await user.click(within(dialog).getByRole("button", { name: "Confirmar" }));
         await waitFor(() => expect(onRefresh).toHaveBeenCalled());
-        expect(ticketService.changePriority).toHaveBeenCalledWith(10, "CRITICAL");
-        expect(ticketService.assignLabels).toHaveBeenCalledWith(10, [1]);
-        expect(ticketService.removeLabel).toHaveBeenCalledWith(10, 2);
+        expect(ticketService.changePriority).toHaveBeenCalledWith(10, "CRITICAL", 5);
+        expect(ticketService.assignLabels).toHaveBeenCalledWith(10, [1], 5);
+        expect(ticketService.removeLabel).toHaveBeenCalledWith(10, 2, 5);
         expect(await screen.findByRole("button", { name: "Cambiar" })).toBeInTheDocument();
         expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
@@ -187,5 +187,19 @@ describe("PriorityAndLabelsPanel", () => {
         expect(screen.getByRole("button", { name: "Guardar Cambios", hidden: true })).toBeDisabled();
         release(true);
         expect(await screen.findByRole("button", { name: "Cambiar" })).toBeEnabled();
+    });
+
+    it("on a 409 it shows the message, stays in edit mode with the edits and does not refresh", async () => {
+        const user = userEvent.setup();
+        ticketService.changePriority.mockRejectedValue({ response: { status: 409 } });
+        const { onRefresh } = renderPanel();
+        const dialog = await editAndOpenDialog(user);
+        await user.click(within(dialog).getByRole("button", { name: "Confirmar" }));
+
+        expect(await screen.findByText("El ticket ha cambiado. Recárgalo antes de guardar.")).toBeInTheDocument();
+        expect(onRefresh).not.toHaveBeenCalled();
+        expect(ticketService.assignLabels).not.toHaveBeenCalled();
+        expect(ticketService.removeLabel).not.toHaveBeenCalled();
+        await expectEditsKept(user);
     });
 });

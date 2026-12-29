@@ -12,7 +12,7 @@ vi.mock("../services/ticketService", () => ({
 
 import { closeTicket } from "../services/ticketService";
 
-const ticket = { id: 5, emailSubject: "[TICO-5] Asunto", createdByName: "Ana" };
+const ticket = { id: 5, emailSubject: "[TICO-5] Asunto", createdByName: "Ana", version: 3 };
 
 const renderModal = () => {
   const onClose = vi.fn();
@@ -65,7 +65,7 @@ describe("CloseTicketModal", () => {
     await user.click(submit());
 
     expect(closeTicket).toHaveBeenCalledTimes(1);
-    expect(closeTicket).toHaveBeenCalledWith(5, "Resuelto");
+    expect(closeTicket).toHaveBeenCalledWith(5, "Resuelto", 3);
     expect(onSuccess).toHaveBeenCalled();
   });
 
@@ -79,7 +79,7 @@ describe("CloseTicketModal", () => {
     expect(submit()).toHaveFocus();
     await user.keyboard("{Enter}");
 
-    expect(closeTicket).toHaveBeenCalledWith(5, "Resuelto");
+    expect(closeTicket).toHaveBeenCalledWith(5, "Resuelto", 3);
   });
 
   it("si el backend falla muestra el Alert y el modal sigue abierto", async () => {
@@ -93,5 +93,22 @@ describe("CloseTicketModal", () => {
     expect(onClose).not.toHaveBeenCalled();
     expect(onSuccess).not.toHaveBeenCalled();
     expect(field()).toBeInTheDocument();
+  });
+
+  it("si el ticket cambió (409) muestra el aviso en el Alert, mantiene el modal abierto y el mensaje escrito", async () => {
+    const user = userEvent.setup();
+    closeTicket.mockRejectedValue({ response: { status: 409 }, friendlyMessage: "Otro texto" });
+    const { onClose, onSuccess } = renderModal();
+    await user.type(field(), "Resuelto");
+    await user.click(submit());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "El ticket ha cambiado. Recárgalo antes de guardar."
+    );
+    expect(screen.queryByText("Otro texto")).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(field()).toHaveValue("Resuelto");
+    expect(submit()).toBeEnabled();
   });
 });

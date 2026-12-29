@@ -134,3 +134,80 @@ describe("services: cada función resuelve al cuerpo de la respuesta", () => {
     await expect(ticketService.getTicketById(1)).rejects.toMatchObject({ friendlyMessage: "No existe" });
   });
 });
+
+describe("ticketService: versión del ticket", () => {
+  const seen = [];
+  const capture = (method, path, reply = {}) =>
+    server.use(
+      http[method](`${BASE}${path}`, async ({ request }) => {
+        const text = await request.text();
+        seen.push({
+          path: new URL(request.url).pathname,
+          version: new URL(request.url).searchParams.get("version"),
+          body: text ? JSON.parse(text) : null,
+        });
+        return HttpResponse.json(reply);
+      }),
+    );
+
+  afterEach(() => {
+    seen.length = 0;
+  });
+
+  it("closeTicket, changePriority y assignAdmin envían version en el cuerpo JSON junto a sus campos", async () => {
+    capture("patch", "/api/tickets/1/close");
+    capture("patch", "/api/tickets/1/priority");
+    capture("patch", "/api/tickets/1/assign-admin");
+    await ticketService.closeTicket(1, "fin", 4);
+    await ticketService.changePriority(1, "HIGH", 5);
+    await ticketService.assignAdmin(1, 2, 6);
+
+    expect(seen.map((r) => r.body)).toEqual([
+      { closingMessage: "fin", version: 4 },
+      { priority: "HIGH", version: 5 },
+      { adminId: 2, version: 6 },
+    ]);
+  });
+
+  it("reopenTicket y removeLabel envían version como parámetro de query y no en el cuerpo", async () => {
+    capture("patch", "/api/tickets/1/reopen");
+    capture("delete", "/api/tickets/1/labels/2");
+    await ticketService.reopenTicket(1, 7);
+    await ticketService.removeLabel(1, 2, 8);
+
+    expect(seen.map((r) => r.version)).toEqual(["7", "8"]);
+    seen.forEach((r) => expect(r.body?.version).toBeUndefined());
+  });
+
+  it("assignLabels envía una etiqueta tras otra, cada una con la versión de la respuesta anterior", async () => {
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const replies = { 2: 11, 3: 12, 4: 13 };
+    server.use(
+      http.post(`${BASE}/api/tickets/1/labels/:labelId`, async ({ request, params }) => {
+        inFlight += 1;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        const text = await request.text();
+        seen.push({
+          path: new URL(request.url).pathname,
+          version: new URL(request.url).searchParams.get("version"),
+          body: text ? JSON.parse(text) : null,
+        });
+        await new Promise((r) => setTimeout(r, 20));
+        inFlight -= 1;
+        return HttpResponse.json({ id: Number(params.labelId), version: replies[params.labelId] });
+      }),
+    );
+
+    const result = await ticketService.assignLabels(1, [2, 3, 4], 10);
+
+    expect(maxInFlight).toBe(1);
+    expect(seen.map((r) => [r.path, r.version])).toEqual([
+      ["/api/tickets/1/labels/2", "10"],
+      ["/api/tickets/1/labels/3", "11"],
+      ["/api/tickets/1/labels/4", "12"],
+    ]);
+    seen.forEach((r) => expect(r.body?.version).toBeUndefined());
+    expect(result.map((r) => r.id)).toEqual([2, 3, 4]);
+  });
+});

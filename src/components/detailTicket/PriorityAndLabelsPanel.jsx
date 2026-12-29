@@ -46,8 +46,8 @@ const PriorityAndLabelsPanel = ({ ticket, isAssignedToMe, isClosed, onRefresh })
 
     const handleConfirmSave = async () => {
         setOpenConfirm(false);
-        await confirmUpdate();
-        setIsEditing(false);
+        // A conflict (false) keeps the edit mode and the user's edits.
+        if (await confirmUpdate() !== false) setIsEditing(false);
     };
 
     return (

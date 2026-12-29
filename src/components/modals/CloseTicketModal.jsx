@@ -32,11 +32,11 @@ export default function CloseTicketModal({ open, onClose, ticket, onSuccess }) {
     setError("");
     setLoading(true);
     try {
-      await closeTicket(ticket.id, closingMessage);
+      await closeTicket(ticket.id, closingMessage, ticket.version);
       onSuccess?.();
       handleClose();
     } catch (err) {
-      setError(err.response?.data?.mensaje || "Error al cerrar el ticket. Inténtalo de nuevo.");
+      setError(err.response?.status === 409 ? "El ticket ha cambiado. Recárgalo antes de guardar." : err.response?.data?.mensaje || "Error al cerrar el ticket. Inténtalo de nuevo.");
     } finally {
       setLoading(false);
     }

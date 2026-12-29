@@ -27,11 +27,11 @@ const StatusActionsPanel = ({ ticket, isAdmin, isAssignedToMe, isCreatorEmployee
     const handleReopen = async () => {
         setOpenReopenConfirm(false);
         try {
-            await reopenTicket(ticket.id);
+            await reopenTicket(ticket.id, ticket.version);
             await onRefresh?.();
             enqueueSnackbar("Ticket reabierto con éxito", { variant: "success" });
         } catch (error) {
-        enqueueSnackbar(error.friendlyMessage || "Error al reabrir el ticket", { variant: "error" });
+        enqueueSnackbar(error.response?.status === 409 ? "El ticket ha cambiado. Recárgalo antes de guardar." : error.friendlyMessage || "Error al reabrir el ticket", { variant: "error" });
         }
     };
 
