@@ -1,0 +1,229 @@
+import React, { useState } from "react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, waitFor, act } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { ThemeProvider } from "@mui/material/styles";
+import theme from "../styles/theme.js";
+import CreateUserModal from "../components/users/CreateUserModal.jsx";
+import EditUserModal from "../components/users/EditUserModal.jsx";
+
+const deferred = () => {
+  let resolve;
+  let reject;
+  const promise = new Promise((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+};
+
+const badRequest = (errores) => ({
+  response: { status: 400, data: { status: 400, mensaje: "Datos no válidos", errores } },
+  friendlyMessage: "Datos no válidos",
+});
+
+const ALL_ERRORS = { name: "Error nombre", email: "Error email", roles: "Error rol" };
+
+const setup = (onCreate, props = {}) => {
+  const onClose = vi.fn();
+  const onError = vi.fn();
+  const user = userEvent.setup();
+  render(
+    <ThemeProvider theme={theme}>
+      <CreateUserModal open onClose={onClose} onCreate={onCreate} onError={onError} {...props} />
+    </ThemeProvider>
+  );
+  return { user, onClose, onError };
+};
+
+const nameBox = () => screen.getByRole("textbox", { name: "Nombre" });
+const emailBox = () => screen.getByRole("textbox", { name: "Email" });
+const createButton = () => screen.getByRole("button", { name: "Crear Usuario" });
+
+const fill = async (user) => {
+  await user.type(nameBox(), "Ana");
+  await user.type(emailBox(), "ana@test.com");
+};
+
+describe("CreateUserModal: envío", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("mientras onCreate está pendiente: un solo envío, botón ocupado y Cancelar desactivado", async () => {
+    const pending = deferred();
+    const onCreate = vi.fn(() => pending.promise);
+    const { user, onClose } = setup(onCreate);
+    await fill(user);
+
+    const button = createButton();
+    await user.dblClick(button);
+
+    expect(onCreate).toHaveBeenCalledTimes(1);
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Crear Usuario" })).toBe(button);
+    expect(screen.getByRole("button", { name: "Cancelar" })).toBeDisabled();
+
+    await act(async () => pending.resolve());
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it("tras el éxito cierra una vez, reinicia el formulario y deja el botón libre", async () => {
+    const onCreate = vi.fn().mockResolvedValue({});
+    const { user, onClose, onError } = setup(onCreate);
+    await fill(user);
+    await user.click(createButton());
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ name: "Ana", email: "ana@test.com" }));
+    expect(onError).not.toHaveBeenCalled();
+    expect(nameBox()).toHaveValue("");
+    expect(emailBox()).toHaveValue("");
+    expect(createButton()).toBeEnabled();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  });
+});
+
+describe("CreateUserModal: errores del servidor", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("un 400 con errores muestra cada mensaje en su campo, sin snackbar y conservando los valores", async () => {
+    const onCreate = vi.fn().mockRejectedValue(badRequest(ALL_ERRORS));
+    const { user, onError, onClose } = setup(onCreate);
+    await fill(user);
+    await user.click(createButton());
+
+    expect(await screen.findByText("Error nombre")).toBeInTheDocument();
+    expect(screen.getByText("Error email")).toBeInTheDocument();
+    expect(screen.getByText("Error rol")).toBeInTheDocument();
+    expect(nameBox()).toHaveAttribute("aria-invalid", "true");
+    expect(emailBox()).toHaveAttribute("aria-invalid", "true");
+    expect(nameBox()).toHaveAccessibleDescription("Error nombre");
+    expect(emailBox()).toHaveAccessibleDescription("Error email");
+    expect(onError).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(nameBox()).toHaveValue("Ana");
+    expect(emailBox()).toHaveValue("ana@test.com");
+  });
+
+  it.each([
+    ["409", { response: { status: 409, data: { status: 409, mensaje: "Email ya existe" } }, friendlyMessage: "Email ya existe" }],
+    ["500", { response: { status: 500, data: { status: 500, mensaje: "Error" } }, friendlyMessage: "Error" }],
+    ["red", { message: "Network Error", friendlyMessage: "Sin conexión" }],
+    ["400 con errores vacío", badRequest({})],
+  ])("error %s: llama a onError, mantiene el modal y no muestra helperText", async (_, error) => {
+    const onCreate = vi.fn().mockRejectedValue(error);
+    const { user, onError, onClose } = setup(onCreate);
+    await fill(user);
+    await user.click(createButton());
+
+    await waitFor(() => expect(onError).toHaveBeenCalledWith(error));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(nameBox()).toHaveValue("Ana");
+    expect(emailBox()).toHaveValue("ana@test.com");
+    expect(nameBox()).not.toHaveAttribute("aria-invalid", "true");
+    expect(nameBox()).toHaveAccessibleDescription("");
+    expect(emailBox()).toHaveAccessibleDescription("");
+  });
+
+  it("ignora claves desconocidas de errores y no falla", async () => {
+    const onCreate = vi.fn().mockRejectedValue(badRequest({ otro: "Campo raro", name: "Error nombre" }));
+    const { user } = setup(onCreate);
+    await fill(user);
+    await user.click(createButton());
+
+    expect(await screen.findByText("Error nombre")).toBeInTheDocument();
+    expect(screen.queryByText("Campo raro")).not.toBeInTheDocument();
+  });
+
+  it("tras un fallo el botón se activa de nuevo y reintentar llama otra vez a onCreate", async () => {
+    const onCreate = vi
+      .fn()
+      .mockRejectedValueOnce(badRequest(ALL_ERRORS))
+      .mockResolvedValueOnce({});
+    const { user, onClose } = setup(onCreate);
+    await fill(user);
+    await user.click(createButton());
+
+    await screen.findByText("Error nombre");
+    expect(createButton()).toBeEnabled();
+    expect(createButton()).not.toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("button", { name: "Cancelar" })).toBeEnabled();
+
+    await user.click(createButton());
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(onCreate).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("Error nombre")).not.toBeInTheDocument();
+  });
+
+  it("escribir en un campo borra solo el mensaje de ese campo", async () => {
+    const onCreate = vi.fn().mockRejectedValue(badRequest(ALL_ERRORS));
+    const { user } = setup(onCreate);
+    await fill(user);
+    await user.click(createButton());
+    await screen.findByText("Error nombre");
+
+    await user.type(nameBox(), "x");
+
+    expect(screen.queryByText("Error nombre")).not.toBeInTheDocument();
+    expect(nameBox()).not.toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText("Error email")).toBeInTheDocument();
+    expect(screen.getByText("Error rol")).toBeInTheDocument();
+  });
+
+  it("Cancelar y reabrir no deja errores ni valores antiguos", async () => {
+    const onCreate = vi.fn().mockRejectedValue(badRequest(ALL_ERRORS));
+    const Harness = () => {
+      const [open, setOpen] = useState(true);
+      return (
+        <ThemeProvider theme={theme}>
+          <button onClick={() => setOpen(true)}>Abrir</button>
+          <CreateUserModal open={open} onClose={() => setOpen(false)} onCreate={onCreate} onError={vi.fn()} />
+        </ThemeProvider>
+      );
+    };
+    const user = userEvent.setup();
+    render(<Harness />);
+    await fill(user);
+    await user.click(createButton());
+    await screen.findByText("Error nombre");
+
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Abrir" }));
+
+    expect(await screen.findByRole("textbox", { name: "Nombre" })).toHaveValue("");
+    expect(emailBox()).toHaveValue("");
+    expect(screen.queryByText("Error nombre")).not.toBeInTheDocument();
+    expect(screen.queryByText("Error email")).not.toBeInTheDocument();
+    expect(screen.queryByText("Error rol")).not.toBeInTheDocument();
+  });
+});
+
+describe("EditUserModal: sin errores de servidor", () => {
+  it("no muestra helperText ni estado de error en sus campos", () => {
+    render(
+      <ThemeProvider theme={theme}>
+        <EditUserModal
+          open
+          onClose={vi.fn()}
+          onEdit={vi.fn()}
+          onError={vi.fn()}
+          onNeedsReassign={vi.fn()}
+          user={{ id: 1, name: "Ana", email: "ana@test.com", roles: ["EMPLOYEE"], isActive: true }}
+        />
+      </ThemeProvider>
+    );
+
+    for (const name of ["Nombre", "Email"]) {
+      const box = screen.getByRole("textbox", { name });
+      expect(box).not.toHaveAttribute("aria-invalid", "true");
+      expect(box).toHaveAccessibleDescription("");
+    }
+    expect(document.querySelector(".MuiFormHelperText-root")).toBeNull();
+  });
+});
