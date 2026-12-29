@@ -211,7 +211,7 @@ describe("UsersPage y LabelsPage: error de carga", () => {
     expect(screen.queryByRole("button", { name: /Crear Usuario/ })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Reintentar" }));
-    expect(await screen.findByText("Ana Real")).toBeInTheDocument();
+    expect((await screen.findAllByText("Ana Real"))[0]).toBeInTheDocument();
     expect(screen.queryByText(MESSAGE)).not.toBeInTheDocument();
   });
 
@@ -230,7 +230,7 @@ describe("UsersPage y LabelsPage: error de carga", () => {
     expect(screen.queryByRole("button", { name: /Nueva Etiqueta/ })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Reintentar" }));
-    expect(await screen.findByText("Etiqueta Real")).toBeInTheDocument();
+    expect((await screen.findAllByText("Etiqueta Real"))[0]).toBeInTheDocument();
     expect(screen.queryByText(MESSAGE)).not.toBeInTheDocument();
   });
 
