@@ -2,7 +2,7 @@ import { Box, Typography, TextField, InputAdornment, Select, MenuItem, Link } fr
 import { Search as SearchIcon } from "@mui/icons-material";
 const TableToolbar = ({
     title, showFilter = false, searchQuery = "", onSearchChange, searchPlaceholder = "Buscar...",
-    sortOption = "", onSortChange, sortOptions = []}) => {
+    sortOption = "", onSortChange, sortOptions = [], sortLabel = "Filtrar"}) => {
     return (
         <Box component="header" sx={{ px: 3, py: 2, display: "flex", flexDirection: { xs: 'column', sm: 'row' }, justifyContent: "space-between", alignItems: { xs: 'flex-start', sm: 'center' }, gap: 2, borderBottom: "1px solid", borderColor: "border.soft" }}>
             <Typography variant="h2" sx={{ fontSize: '1.1rem', color: 'text.primary', fontWeight: 700 }}>
@@ -24,14 +24,15 @@ const TableToolbar = ({
                                 ),
                             }
                         }}
-                        sx={{ minWidth: 200 }}
+                        sx={{ minWidth: { xs: 0, sm: 200 } }}
                     />
                     {sortOptions.length > 0 && (
                         <Select
                             size="small"
                             value={sortOption}
                             onChange={(e) => onSortChange(e.target.value)}
-                            sx={{ fontSize: "12px", minWidth: 150 }}
+                            sx={{ fontSize: "12px", minWidth: { xs: 0, sm: 150 } }}
+                            inputProps={{ "aria-label": sortLabel }}
                         >
                             {sortOptions.map((opt) => (
                                 <MenuItem key={opt.value} value={opt.value}>{opt.label}</MenuItem>

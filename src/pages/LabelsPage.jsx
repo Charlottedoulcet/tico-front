@@ -24,7 +24,7 @@ const LabelsPage = () => {
             <LoadingScreen />
         ) : (
         <Box sx={{ p: 1 }}>
-            <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", mb: 3 }}>
+            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2, justifyContent: "space-between", alignItems: "flex-start", mb: 3 }}>
                 <PageHeader
                     title="Gestión de Etiquetas"
                     subtitle={isSyncing ? "Sincronizando base de datos en segundo plano..." :"Organiza los tickets con categorías y etiquetas personalizadas"}
