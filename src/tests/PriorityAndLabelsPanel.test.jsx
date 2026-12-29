@@ -74,7 +74,8 @@ const expectEditsKept = async (user) => {
     // The save button still opens the dialog with the edits intact.
     await user.click(screen.getByRole("button", { name: "Guardar Cambios" }));
     expect(await screen.findByRole("dialog", { name: "¿Guardar cambios?" })).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: /Urgente/ })).toBeChecked();
+    // The page behind the open dialog is aria-hidden, so query with hidden: true.
+    expect(screen.getByRole("radio", { name: /Urgente/, hidden: true })).toBeChecked();
     expect(screen.getByText("Nueva")).toBeInTheDocument();
 };
 
@@ -155,7 +156,7 @@ describe("PriorityAndLabelsPanel", () => {
     });
 
     it("en un ticket cerrado el botón 'Ticket Cerrado' y los controles están deshabilitados", async () => {
-        const user = userEvent.setup();
+        const user = userEvent.setup({ pointerEventsCheck: 0 });
         renderPanel({ isClosed: true });
         const button = screen.getByRole("button", { name: "Ticket Cerrado" });
         expect(button).toBeDisabled();

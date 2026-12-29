@@ -105,7 +105,6 @@ const PriorityAndLabelsPanel = ({ ticket, isAssignedToMe, isClosed, onRefresh })
                     color={isEditing ? "success" : "primary"}
                     size="small"
                     onClick={isEditing ? () => setOpenConfirm(true) : handleStartEdit} disabled={isUpdating || (isClosed && !isEditing)}
-                    disabled={isUpdating}
                     sx={{ mt: 2, textTransform: "none", borderRadius: 1.5 }}
                 >
                     {isEditing ? "Guardar Cambios" : isClosed ? "Ticket Cerrado" : "Cambiar"}
@@ -119,7 +118,7 @@ const PriorityAndLabelsPanel = ({ ticket, isAssignedToMe, isClosed, onRefresh })
 
             <ConfirmModal
                 open={openConfirm}
-                onClose={handleCancel}
+                onClose={() => setOpenConfirm(false)}
                 onConfirm={handleConfirmSave}
                 title="¿Guardar cambios?"
                 confirmLabel="Confirmar"
