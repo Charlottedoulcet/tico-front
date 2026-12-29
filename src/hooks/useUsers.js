@@ -19,9 +19,13 @@ export const useUsers = () => {
     const { data: users, loading, isSyncing, error, refetch: fetchUsers, patchItem } = useProgressiveFetch(fetchFn);
 
     const createUser = async (formData) => {
-        await userService.createUser(formData);
+        const res = await userService.createUser(formData);
         await fetchUsers();
-        notify("Usuario creado correctamente");
+        if (res?.activationEmailSent === false) {
+            notify("Usuario creado, pero no se ha podido enviar el email de activación.", "warning");
+        } else {
+            notify("Usuario creado correctamente");
+        }
     };
 
     const updateAndToggleUser = async (userId, formData, shouldToggle) => {

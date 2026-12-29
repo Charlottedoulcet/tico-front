@@ -329,6 +329,65 @@ describe("useProgressiveFetch", () => {
     expect(result.current.users).toHaveLength(21);
   });
 
+  describe("useUsers avisa si el email de activación no se envió", () => {
+    const OK = "Usuario creado correctamente";
+    const WARN = "Usuario creado, pero no se ha podido enviar el email de activación.";
+
+    const setup = async (createAnswer) => {
+      let version = 0;
+      userService.getAllUsers.mockImplementation(async () => [{ id: 100 + version, isActive: false }]);
+      userService.createUser.mockImplementation(async () => { version = 1; return createAnswer; });
+      const hook = renderHook(() => useUsers(), { wrapper });
+      await waitFor(() => expect(hook.result.current.users.map((u) => u.id)).toEqual([100]));
+      return hook;
+    };
+
+    it("con activationEmailSent false muestra solo el aviso (warning) y recarga la lista", async () => {
+      const { result } = await setup({ activationEmailSent: false });
+
+      await act(async () => { await result.current.createUser({ name: "Nuevo" }); });
+
+      const warning = await screen.findByText(WARN);
+      expect(warning.closest(".notistack-MuiContent")).toHaveClass("notistack-MuiContent-warning");
+      expect(screen.queryByText(OK)).not.toBeInTheDocument();
+      await waitFor(() => expect(result.current.users.map((u) => u.id)).toEqual([101]));
+    });
+
+    it("con activationEmailSent true muestra solo el éxito", async () => {
+      const { result } = await setup({ activationEmailSent: true });
+
+      await act(async () => { await result.current.createUser({ name: "Nuevo" }); });
+
+      const ok = await screen.findByText(OK);
+      expect(ok.closest(".notistack-MuiContent")).toHaveClass("notistack-MuiContent-success");
+      expect(screen.queryByText(WARN)).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ["sin el campo", {}],
+      ["con respuesta undefined", undefined],
+    ])("%s muestra el éxito y ningún aviso", async (_, answer) => {
+      const { result } = await setup(answer);
+
+      await act(async () => { await result.current.createUser({ name: "Nuevo" }); });
+
+      expect(await screen.findByText(OK)).toBeInTheDocument();
+      expect(screen.queryByText(WARN)).not.toBeInTheDocument();
+    });
+
+    it("si la creación falla no muestra ningún mensaje de creado ni aviso", async () => {
+      const { result } = await setup({ activationEmailSent: false });
+      userService.createUser.mockRejectedValueOnce(new Error("boom"));
+
+      await act(async () => {
+        await expect(result.current.createUser({ name: "Nuevo" })).rejects.toThrow("boom");
+      });
+
+      expect(screen.queryByText(OK)).not.toBeInTheDocument();
+      expect(screen.queryByText(WARN)).not.toBeInTheDocument();
+    });
+  });
+
   it("useLabels carga todas las páginas y recarga tras crear una etiqueta", async () => {
     let version = 0;
     labelService.getAllLabels.mockImplementation(async (page) =>
