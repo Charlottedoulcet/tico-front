@@ -104,6 +104,9 @@ describe("CreateUserModal: errores del servidor", () => {
     expect(emailBox()).toHaveAttribute("aria-invalid", "true");
     expect(nameBox()).toHaveAccessibleDescription("Error nombre");
     expect(emailBox()).toHaveAccessibleDescription("Error email");
+    const roleBox = screen.getByRole("combobox", { name: "Rol" });
+    expect(roleBox).toHaveAttribute("aria-invalid", "true");
+    expect(roleBox).toHaveAccessibleDescription("Error rol");
     expect(onError).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
     expect(nameBox()).toHaveValue("Ana");
