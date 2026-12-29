@@ -112,7 +112,7 @@ describe("AuthCodeForm", () => {
 
     it("muestra error si submitFn falla", async () => {
         mockSubmitFn.mockRejectedValueOnce({
-            response: { data: { message: "Código inválido." } }
+            response: { data: { mensaje: "Código inválido." } }
         });
         renderForm();
         await userEvent.type(screen.getByTestId("code-input"), "ABC123");
@@ -140,5 +140,66 @@ describe("AuthCodeForm", () => {
         await waitFor(() => {
             expect(screen.getByText("Te hemos enviado un nuevo código.")).toBeInTheDocument();
         });
+    });
+
+    const fillAndSubmit = async () => {
+        await userEvent.type(screen.getByTestId("code-input"), "ABC123");
+        await userEvent.type(screen.getByPlaceholderText("Mínimo 8 caracteres"), "contraseña123");
+        await userEvent.type(screen.getByPlaceholderText("Repite la contraseña"), "contraseña123");
+        await userEvent.click(screen.getByRole("button", { name: /activar cuenta/i }));
+    };
+
+    const GENERIC = "Ha ocurrido un error. Inténtalo de nuevo.";
+
+    it.each([
+        ["no hay response", new Error("Network Error")],
+        ["data sin mensaje", { response: { data: {} } }],
+        ["mensaje vacío", { response: { data: { mensaje: "" } } }],
+    ])("muestra el error genérico si submitFn falla y %s", async (_, err) => {
+        mockSubmitFn.mockRejectedValueOnce(err);
+        renderForm();
+        await fillAndSubmit();
+        expect(await screen.findByRole("alert")).toHaveTextContent(GENERIC);
+    });
+
+    it("muestra el mensaje del servidor en el alert y vacía el código si contiene expirado", async () => {
+        mockSubmitFn.mockRejectedValueOnce({
+            response: { data: { mensaje: "El código ha expirado." } },
+        });
+        renderForm();
+        await fillAndSubmit();
+        expect(await screen.findByRole("alert")).toHaveTextContent("El código ha expirado.");
+        expect(screen.getByTestId("code-input")).toHaveValue("");
+    });
+
+    it("muestra el mensaje del servidor si falla el reenvío", async () => {
+        mockResendFn.mockRejectedValueOnce({
+            response: { data: { mensaje: "Demasiados intentos." } },
+        });
+        renderForm();
+        await userEvent.click(screen.getByText(/no he recibido el código/i));
+        expect(await screen.findByRole("alert")).toHaveTextContent("Demasiados intentos.");
+        expect(screen.queryByText("Te hemos enviado un nuevo código.")).not.toBeInTheDocument();
+    });
+
+    it("muestra el error genérico si falla el reenvío sin mensaje del servidor", async () => {
+        mockResendFn.mockRejectedValueOnce(new Error("Network Error"));
+        renderForm();
+        await userEvent.click(screen.getByText(/no he recibido el código/i));
+        expect(await screen.findByRole("alert")).toHaveTextContent(GENERIC);
+        expect(screen.queryByText(/No se ha podido reenviar el código/)).not.toBeInTheDocument();
+    });
+
+    it("un reenvío fallido no inicia el enfriamiento", async () => {
+        mockResendFn.mockRejectedValueOnce({
+            response: { data: { mensaje: "Demasiados intentos." } },
+        });
+        mockResendFn.mockResolvedValueOnce({});
+        renderForm();
+        await userEvent.click(screen.getByText(/no he recibido el código/i));
+        await screen.findByRole("alert");
+        await userEvent.click(screen.getByText(/no he recibido el código/i));
+        await waitFor(() => expect(mockResendFn).toHaveBeenCalledTimes(2));
+        expect(await screen.findByText("Te hemos enviado un nuevo código.")).toBeInTheDocument();
     });
 });
