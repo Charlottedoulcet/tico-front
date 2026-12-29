@@ -1,16 +1,22 @@
-import { api } from "./api"; 
+import { api } from "./api";
 
- export const getPaginatedNotifications = (page = 0, size = 10, signal = null) =>        
-   api.get( "/api/notifications", {params: { page, size }, signal }).then(res => res.data);                
-  
-  export const markAsRead= (notifId) => 
-   api.put(`/api/notifications/${notifId}/read`).then(res => res.data);
-   
-  export const markAllAsRead= () => 
-    api.put('/api/notifications/read-all').then(res => res.data);
+export const getPaginatedNotifications = async (page = 0, size = 10, signal = null) => {
+  const res = await api.get("/api/notifications", { params: { page, size }, signal });
+  return res.data;
+};
 
-   export const notificationService = {
-    getPaginatedNotifications,
-    markAsRead,
-    markAllAsRead
-   }
+export const markAsRead = async (notifId) => {
+  const res = await api.put(`/api/notifications/${notifId}/read`);
+  return res.data;
+};
+
+export const markAllAsRead = async () => {
+  const res = await api.put("/api/notifications/read-all");
+  return res.data;
+};
+
+export const notificationService = {
+  getPaginatedNotifications,
+  markAsRead,
+  markAllAsRead
+};

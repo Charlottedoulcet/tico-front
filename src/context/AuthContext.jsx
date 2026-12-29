@@ -15,19 +15,11 @@ export function AuthProvider({ children }) {
 
   const [token, setToken] = useState(() => localStorage.getItem("token"));
 
-  const login = useCallback((axiosResponse) => {
-    const rawToken = axiosResponse.headers["authorization"]?.replace(/^Bearer\s+/i, "");
-    const body = axiosResponse.data;
-    const userData = {
-      id: body.userId,
-      name: body.name,
-      email: body.email,
-      roles: body.roles,
-    };
-    localStorage.setItem("token", rawToken);
+  const login = useCallback(({ token: newToken, user: userData }) => {
+    localStorage.setItem("token", newToken);
     localStorage.setItem("user", JSON.stringify(userData));
-    api.defaults.headers.common["Authorization"] = `Bearer ${rawToken}`;
-    setToken(rawToken);
+    api.defaults.headers.common["Authorization"] = `Bearer ${newToken}`;
+    setToken(newToken);
     setUser(userData);
   }, []);
 
