@@ -31,7 +31,7 @@ export const useProgressiveFetch = (fetchFn, pageSize = 20) => {
                     break;
                 }
                 accumulatedData = [...accumulatedData, ...newBatch];
-                setData(accumulatedData); 
+                if (!silent) setData(accumulatedData);
                 if (currentPage === 0) {
                     setLoading(false);
                 }
@@ -41,6 +41,8 @@ export const useProgressiveFetch = (fetchFn, pageSize = 20) => {
                     currentPage++;
                 }
             }
+            // A silent run publishes the new list only once every batch has arrived.
+            if (silent) setData(accumulatedData);
         } catch (err) {
             if (isStale()) return;
             if (!silent) {

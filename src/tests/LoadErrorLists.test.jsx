@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, act, waitFor, renderHook, fireEvent } from "@testing-library/react";
+import { render, screen, act, waitFor, renderHook } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route, Link } from "react-router-dom";
 import { SnackbarProvider } from "notistack";
@@ -10,6 +10,7 @@ import MyTickets from "../pages/MyTickets.jsx";
 import UsersPage from "../pages/UsersPage.jsx";
 import LabelsPage from "../pages/LabelsPage.jsx";
 import { useProgressiveFetch } from "../hooks/useProgressiveFetch.js";
+import { useLabelForm } from "../hooks/useLabelForm.js";
 import LoadError from "../components/common/LoadError.jsx";
 
 vi.mock("../services/ticketService", () => ({
@@ -336,6 +337,32 @@ describe("useProgressiveFetch: refetch silencioso", () => {
     expect(result.current.loading).toBe(false);
   });
 
+  it("silent que falla en un lote posterior conserva la lista antigua completa", async () => {
+    const fetchFn = vi.fn()
+      .mockResolvedValueOnce([{ id: 1 }, { id: 2 }])
+      .mockResolvedValueOnce([{ id: 1 }])
+      .mockResolvedValueOnce([{ id: 10 }, { id: 11 }])
+      .mockRejectedValueOnce({ friendlyMessage: "Fallo" });
+    const { result } = renderHook(() => useProgressiveFetch(fetchFn, 2), { wrapper });
+    await waitFor(() => expect(result.current.isSyncing).toBe(false));
+    expect(result.current.data).toHaveLength(3);
+
+    await act(async () => { await result.current.refetch({ silent: true }); });
+    expect(result.current.data).toEqual([{ id: 1 }, { id: 2 }, { id: 1 }]);
+    expect(result.current.error).toBe(false);
+  });
+
+  it("silent con una respuesta vacía reemplaza los datos por una lista vacía", async () => {
+    const fetchFn = vi.fn()
+      .mockResolvedValueOnce([{ id: 1 }])
+      .mockResolvedValueOnce([]);
+    const { result } = renderHook(() => useProgressiveFetch(fetchFn, 20), { wrapper });
+    await waitFor(() => expect(result.current.isSyncing).toBe(false));
+
+    await act(async () => { await result.current.refetch({ silent: true }); });
+    expect(result.current.data).toEqual([]);
+  });
+
   it("el refetch por defecto sigue vaciando los datos y mostrando loading", async () => {
     const second = deferred();
     const fetchFn = vi.fn()
@@ -458,16 +485,25 @@ describe("LabelsPage: crear etiqueta", () => {
     expect(screen.queryByText(SUCCESS)).not.toBeInTheDocument();
   }, 10000);
 
-  it("la pantalla de éxito se cierra con Escape", async () => {
+  it("se puede crear y cerrar la pantalla de éxito solo con el teclado", async () => {
     const user = userEvent.setup();
     labelService.getAllLabels.mockResolvedValue([makeLabel(1, "Existente")]);
     labelService.createLabel.mockResolvedValue({});
     render(wrap(<LabelsPage />));
+    await screen.findByRole("button", { name: /Nueva Etiqueta/ });
 
-    await openAndSave(user);
+    await user.keyboard("{Tab}");
+    while (document.activeElement.textContent !== "Nueva Etiqueta") await user.keyboard("{Tab}");
+    await user.keyboard("{Enter}");
+    const field = await screen.findByRole("textbox", { name: "Nombre de la etiqueta" });
+    while (document.activeElement !== field) await user.keyboard("{Tab}");
+    await user.keyboard("Nueva");
+    while (document.activeElement.textContent !== "Guardar Etiqueta") await user.keyboard("{Tab}");
+    await user.keyboard("{Enter}");
+
     expect(await screen.findByText(SUCCESS)).toBeInTheDocument();
-    // jsdom does not return focus to the dialog after the buttons unmount, so send the key to the dialog.
-    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await waitFor(() => expect(screen.getByRole("dialog")).toContainElement(document.activeElement));
+    await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
@@ -499,5 +535,42 @@ describe("LabelsPage: crear etiqueta", () => {
     expect(screen.queryByRole("button", { name: "Reintentar" })).not.toBeInTheDocument();
     expect(screen.queryByText(MESSAGE)).not.toBeInTheDocument();
     expect(screen.getAllByText("Existente")[0]).toBeInTheDocument();
+  });
+});
+
+describe("useLabelForm: temporizador de cierre", () => {
+  it("no programa el cierre si se desmonta antes de que termine la creación", async () => {
+    vi.useFakeTimers();
+    try {
+      const create = deferred();
+      const onClose = vi.fn();
+      const { result, unmount } = renderHook(() => useLabelForm({ onSuccess: () => create.promise }));
+
+      let pending;
+      act(() => { pending = result.current.handleSubmit(onClose); });
+      unmount();
+      await act(async () => { create.resolve(); await pending; });
+      await act(async () => { vi.advanceTimersByTime(2000); });
+
+      expect(onClose).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("el cierre automático se cancela al reiniciar el formulario", async () => {
+    vi.useFakeTimers();
+    try {
+      const onClose = vi.fn();
+      const { result } = renderHook(() => useLabelForm({ onSuccess: async () => {} }));
+
+      await act(async () => { await result.current.handleSubmit(onClose); });
+      act(() => { result.current.reset(); });
+      await act(async () => { vi.advanceTimersByTime(2000); });
+
+      expect(onClose).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

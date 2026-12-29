@@ -8,9 +8,18 @@ export const useLabelForm = ({ mode = "create", onSuccess, onError }) => {
 
     const closeTimerRef = useRef(null);
 
-    useEffect(() => () => clearTimeout(closeTimerRef.current), []);
+    const mountedRef = useRef(true);
+
+    useEffect(() => {
+        mountedRef.current = true;
+        return () => {
+            mountedRef.current = false;
+            clearTimeout(closeTimerRef.current);
+        };
+    }, []);
 
     const reset = useCallback(() => {
+        clearTimeout(closeTimerRef.current);
         setName("");
         setColor("#f28a2e");
         setError("");
@@ -27,6 +36,7 @@ export const useLabelForm = ({ mode = "create", onSuccess, onError }) => {
         try {
             if (mode === "create") {
                 await onSuccess({ name: name.trim(), color });
+                if (!mountedRef.current) return;
                 setIsSuccess(true);
                 closeTimerRef.current = setTimeout(onClose, 1500);
             } else {

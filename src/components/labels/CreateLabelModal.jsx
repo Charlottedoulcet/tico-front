@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Box, Button, Typography, Fade } from "@mui/material";
 import { CheckCircle as CheckCircleIcon } from "@mui/icons-material";
 import AppModal from "../common/AppModal";
@@ -13,6 +14,12 @@ const CreateLabelModal = ({ open, onClose, onCreate, onError }) => {
         reset,
         handleSubmit
     } = useLabelForm({ mode: "create", onSuccess: onCreate, onError });
+
+    // The save button disappears on success, so move focus to the success message to keep keyboard users in the dialog.
+    const successRef = useRef(null);
+    useEffect(() => {
+        if (isSuccess) successRef.current?.focus();
+    }, [isSuccess]);
 
     const handleClose = () => {
         onClose();
@@ -36,7 +43,7 @@ const CreateLabelModal = ({ open, onClose, onCreate, onError }) => {
         >
             {isSuccess ? (
                 <Fade in>
-                    <Box sx={{ textAlign: "center", py: 3 }}>
+                    <Box ref={successRef} tabIndex={-1} sx={{ textAlign: "center", py: 3, outline: "none" }}>
                         <CheckCircleIcon sx={{ color: "success.main", fontSize: 50, mb: 1 }} />
                         <Typography variant="h3" color="success.main">
                             ¡Etiqueta creada con éxito!
