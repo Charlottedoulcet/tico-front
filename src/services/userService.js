@@ -6,13 +6,6 @@ export const getAllUsers = (page = 0, size = 50) =>
 export const getAllAdmins = () =>
   api.get("/api/users/admins").then(res => res.data.content);
 
-export const getUserById = (userId) =>
-  api.get(`/api/users/${userId}`).then(res => res.data);
-
-export const getUserActiveTickets = (userId) =>
-  api.get(`/api/tickets/my-tickets`, { params: { userId } })
-    .then(res => res.data.filter(t => t.status !== "CLOSED"));
-
 export const createUser = (formData) =>
   api.post(`/api/users`, formData);
 
@@ -27,8 +20,6 @@ export const deactivateUser = (userId, reassignEmail) =>
 
 export const userService = {
   getAllUsers,
-  getUserById,
-  getUserActiveTickets,
   createUser,
   getAllAdmins,
   updateUser,

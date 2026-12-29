@@ -18,18 +18,11 @@ export const closeTicket = (ticketId, closingMessage = "") =>
 export const reopenTicket = (ticketId) =>
   api.patch(`/api/tickets/${ticketId}/reopen`);
 
-export const changeStatus = (ticketId, status) =>
-  api.patch(`/api/tickets/${ticketId}/status`, { status });
-
 export const changePriority = (ticketId, priority) =>
   api.patch(`/api/tickets/${ticketId}/priority`, { priority });
 
 export const assignAdmin = (ticketId, adminId) =>
   api.patch(`/api/tickets/${ticketId}/assign-admin`, { adminId });
-
-//se tendrá que eliminar por s
-export const assignLabel = (ticketId, labelId) =>
-  api.post(`/api/tickets/${ticketId}/labels/${labelId}`);
 
 export const removeLabel = (ticketId, labelId) =>
   api.delete(`/api/tickets/${ticketId}/labels/${labelId}`);
@@ -55,6 +48,5 @@ export const ticketService = {
   assignLabels,
   removeLabel,
   getTicketById,
-  reopenTicket,
-  changeStatus
+  reopenTicket
 };

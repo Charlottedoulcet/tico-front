@@ -18,15 +18,11 @@ export const deactivateLabel = (id) =>
 export const activateLabel = (id) =>
   api.patch(`/api/labels/${id}/activate`).then(res => res.data);
 
-export const searchLabels = (name) =>
-  api.get(`/api/labels/filter`,{ params: { name, size: 100 } }).then(res => res.data.content);
- 
 export const labelService = {
   getAllLabels,
   createLabel,
   updateLabel,
   deactivateLabel,
-  searchLabels,
   activateLabel,
   getActiveLabels
 };
