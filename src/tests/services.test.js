@@ -93,6 +93,8 @@ describe("services: cada función resuelve al cuerpo de la respuesta", () => {
     await expect(ticketMessageService.getMessagesByTicketId(1)).resolves.toEqual([{ id: 1 }]);
     respond("get", "/api/tickets/1/messages", [{ id: 2 }]);
     await expect(ticketMessageService.getMessagesByTicketId(1)).resolves.toEqual([{ id: 2 }]);
+    respond("get", "/api/tickets/1/messages", null);
+    await expect(ticketMessageService.getMessagesByTicketId(1)).resolves.toEqual([]);
   });
 
   it("assignLabels(1, [2, 3]) resuelve a un array de dos cuerpos", async () => {

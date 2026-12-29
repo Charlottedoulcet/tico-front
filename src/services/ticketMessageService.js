@@ -2,7 +2,7 @@ import { api } from "./api";
 
 export const getMessagesByTicketId = async (ticketId, page = 0, size = 20) => {
   const res = await api.get(`/api/tickets/${ticketId}/messages`, { params: { page, size } });
-  return res.data.content ?? res.data ?? [];
+  return res.data?.content ?? res.data ?? [];
 };
 
 export const createMessage = async (ticketId, messageData) => {

@@ -122,6 +122,21 @@ describe("LoginForm", () => {
     });
   });
 
+  it("muestra el mensaje de conexión si falla la red", async () => {
+    authService.login.mockRejectedValueOnce({
+      friendlyMessage: "Problema de conexión. Compruebe su conexión a internet o si el servidor está caído.",
+    });
+    renderLoginForm();
+    await userEvent.type(screen.getByPlaceholderText("tu.nombre@cohispania.com"), "test@test.com");
+    await userEvent.type(screen.getByPlaceholderText("••••••••"), "password123");
+    await userEvent.click(screen.getByRole("button", { name: /iniciar sesión/i }));
+    await waitFor(() => {
+      expect(
+        screen.getByText("Problema de conexión. Compruebe su conexión a internet o si el servidor está caído."),
+      ).toBeInTheDocument();
+    });
+  });
+
   it("muestra error de servidor si falla con otro código", async () => {
     authService.login.mockRejectedValueOnce({ response: { status: 500 } });
     renderLoginForm();

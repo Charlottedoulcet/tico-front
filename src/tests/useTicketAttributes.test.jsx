@@ -61,7 +61,7 @@ describe("useTicketAttributes.confirmUpdate", () => {
     vi.clearAllMocks();
     labelService.getActiveLabels.mockResolvedValue([ACTIVE, OLD_ACTIVE]);
     ticketService.changePriority.mockResolvedValue({});
-    ticketService.assignLabels.mockResolvedValue({});
+    ticketService.assignLabels.mockResolvedValue([{}]);
     ticketService.removeLabel.mockResolvedValue({});
   });
 
