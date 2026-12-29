@@ -1,18 +1,35 @@
 import { api } from "./api";
 
-export const login = (credentials) =>
-  api.post("/login", credentials);
+export const login = async (credentials) => {
+  const res = await api.post("/login", credentials);
+  const body = res.data;
+  return {
+    token: res.headers["authorization"]?.replace(/^Bearer\s+/i, ""),
+    user: {
+      id: body.userId,
+      name: body.name,
+      email: body.email,
+      roles: body.roles,
+    },
+  };
+};
 
-export const activateAccount = (data) =>
-  api.post("/api/activation/activate", data);
+export const activateAccount = async (data) => {
+  const res = await api.post("/api/activation/activate", data);
+  return res.data;
+};
 
-export const resendActivationCode = (email) =>
-  api.post("/api/activation/resend", { email });
+export const resendActivationCode = async (email) => {
+  const res = await api.post("/api/activation/resend", { email });
+  return res.data;
+};
 
-export const requestPasswordReset = (email) =>
-  api.post("/api/auth/password/request", { email });
+export const requestPasswordReset = async (email) => {
+  const res = await api.post("/api/auth/password/request", { email });
+  return res.data;
+};
 
-export const confirmPasswordReset = (data) =>
-  api.post("/api/auth/password/confirm", data);
-
-
+export const confirmPasswordReset = async (data) => {
+  const res = await api.post("/api/auth/password/confirm", data);
+  return res.data;
+};

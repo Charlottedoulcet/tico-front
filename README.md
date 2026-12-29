@@ -395,6 +395,8 @@ El frontend se comunica con la API REST mediante **Axios**. La URL base se confi
 
 Los tokens JWT se inyectan automáticamente en cada petición mediante un **interceptor de request** en `api.js`. Ante una respuesta `401`, el interceptor cierra la sesión del usuario y redirige a `/login`.
 
+Todas las funciones de servicio usan `async/await` y devuelven el cuerpo de la respuesta (nunca la respuesta de Axios). Las listas paginadas devuelven el array `content`, y `authService.login` devuelve `{ token, user }`.
+
 | Servicio                  | Descripción                                                                               |
 | ------------------------- | ----------------------------------------------------------------------------------------- |
 | `authService.js`          | Login                                                                                     |

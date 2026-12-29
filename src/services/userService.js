@@ -1,29 +1,44 @@
 import { api } from "./api";
 
-export const getAllUsers = (page = 0, size = 50) =>
-  api.get(`/api/users`, { params: { page, size } }).then(res => res.data.content);
+export const getAllUsers = async (page = 0, size = 50) => {
+  const res = await api.get(`/api/users`, { params: { page, size } });
+  return res.data.content;
+};
 
-export const getAllAdmins = () =>
-  api.get("/api/users/admins").then(res => res.data.content);
+export const getAllAdmins = async () => {
+  const res = await api.get("/api/users/admins");
+  return res.data.content;
+};
 
-export const getUserById = (userId) =>
-  api.get(`/api/users/${userId}`).then(res => res.data);
+export const getUserById = async (userId) => {
+  const res = await api.get(`/api/users/${userId}`);
+  return res.data;
+};
 
-export const getUserActiveTickets = (userId) =>
-  api.get(`/api/tickets/my-tickets`, { params: { userId } })
-    .then(res => res.data.filter(t => t.status !== "CLOSED"));
+export const getUserActiveTickets = async (userId) => {
+  const res = await api.get(`/api/tickets/my-tickets`, { params: { userId } });
+  return res.data.filter(t => t.status !== "CLOSED");
+};
 
-export const createUser = (formData) =>
-  api.post(`/api/users`, formData);
+export const createUser = async (formData) => {
+  const res = await api.post(`/api/users`, formData);
+  return res.data;
+};
 
-export const updateUser = (userId, formData) =>
-  api.put(`/api/users/${userId}`, formData);
+export const updateUser = async (userId, formData) => {
+  const res = await api.put(`/api/users/${userId}`, formData);
+  return res.data;
+};
 
-export const toggleUserActive = (userId) =>
-  api.patch(`/api/users/${userId}/active`);
+export const toggleUserActive = async (userId) => {
+  const res = await api.patch(`/api/users/${userId}/active`);
+  return res.data;
+};
 
-export const deactivateUser = (userId, reassignEmail) => 
-  api.patch(`/api/users/${userId}/active`, null, { params: { reassignEmail } });
+export const deactivateUser = async (userId, reassignEmail) => {
+  const res = await api.patch(`/api/users/${userId}/active`, null, { params: { reassignEmail } });
+  return res.data;
+};
 
 export const userService = {
   getAllUsers,
@@ -34,4 +49,4 @@ export const userService = {
   updateUser,
   toggleUserActive,
   deactivateUser,
-}
+};

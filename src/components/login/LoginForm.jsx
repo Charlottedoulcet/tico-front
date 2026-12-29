@@ -37,7 +37,7 @@ export default function LoginForm() {
       const response = await authService.login(form);
       login(response);
 
-      if (response.data.roles?.includes("ROLE_ADMIN")) {
+      if (response.user.roles?.includes("ROLE_ADMIN")) {
         navigate("/all-tickets", { replace: true });
       } else {
         navigate("/my-tickets", { replace: true });
