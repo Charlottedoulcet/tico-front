@@ -91,7 +91,8 @@ export const useTicketAttributes = ({ ticket, onRefresh }) => {
             if (results.some(r => r.status === "rejected")) failed = true;
 
             try {
-                await onRefresh?.();
+                // fetchTicket reports a failed refresh with `false` instead of rejecting.
+                if ((await onRefresh?.()) === false) failed = true;
             } catch {
                 failed = true;
             }

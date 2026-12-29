@@ -290,4 +290,20 @@ describe("DetailTicketPage al guardar etiquetas y prioridad", () => {
     expect(screen.getAllByText("Vieja").length).toBeGreaterThan(0);
     expect(screen.getByRole("radio", { name: /Alta/ })).toBeChecked();
   });
+
+  it("si todo se guarda pero falla el refresco, muestra el error y no el éxito", async () => {
+    const user = userEvent.setup();
+    let loadsOfB = 0;
+    ticketService.getTicketById.mockImplementation((id) => {
+      if (id !== "2") return Promise.resolve(TICKETS[id]);
+      loadsOfB += 1;
+      return loadsOfB === 1 ? Promise.resolve(withLabel) : Promise.reject({ friendlyMessage: "Fallo al recargar" });
+    });
+    renderPage();
+    await editAndSave(user);
+
+    expect(await screen.findByText(ERROR_TEXT)).toBeInTheDocument();
+    expect(ticketService.removeLabel).toHaveBeenCalledWith(2, 7);
+    expect(screen.queryByText(SUCCESS_TEXT)).not.toBeInTheDocument();
+  });
 });
