@@ -25,6 +25,7 @@ const SUCCESS_TEXT = "Atributos actualizados con éxito";
 const ACTIVE = { id: 1, name: "Nueva", isActive: true };
 const INACTIVE = { id: 7, name: "Vieja", isActive: false };
 const OLD_ACTIVE = { id: 2, name: "Actual", isActive: true };
+const THIRD = { id: 3, name: "Tercera", isActive: true };
 
 const ticket = {
   id: 10,
@@ -51,7 +52,7 @@ const setup = async (onRefresh = vi.fn().mockResolvedValue()) => {
   });
   // The form is filled by the reset-on-ticket-change logic, so give the hook a new ticket object.
   hook.rerender({ ticket: { ...ticket }, onRefresh });
-  await waitFor(() => expect(hook.result.current.availableLabels).toHaveLength(2));
+  await waitFor(() => expect(hook.result.current.availableLabels.length).toBeGreaterThanOrEqual(2));
   return { ...hook, onRefresh };
 };
 
@@ -122,6 +123,39 @@ describe("useTicketAttributes.confirmUpdate", () => {
     expect(await screen.findByText(ERROR_TEXT)).toBeInTheDocument();
     expect(screen.queryByText(SUCCESS_TEXT)).not.toBeInTheDocument();
     expect(screen.queryByText("otro texto")).not.toBeInTheDocument();
+    expect(result.current.isUpdating).toBe(false);
+  });
+
+  it("con dos etiquetas añadidas, si una falla espera a que termine la otra antes de refrescar", async () => {
+    const slow = deferred();
+    labelService.getActiveLabels.mockResolvedValue([ACTIVE, OLD_ACTIVE, THIRD]);
+    ticketService.assignLabels.mockImplementation((_ticketId, ids) =>
+      ids[0] === ACTIVE.id ? Promise.reject(new Error("fallo")) : slow.promise
+    );
+    const { result, onRefresh } = await setup();
+    act(() => {
+      result.current.addLabel("Nueva");
+      result.current.addLabel("Tercera");
+    });
+
+    let finished = false;
+    let outcome;
+    act(() => {
+      outcome = result.current.confirmUpdate().then(() => { finished = true; });
+    });
+    await act(async () => { await Promise.resolve(); });
+
+    expect(ticketService.assignLabels).toHaveBeenCalledWith(10, [1]);
+    expect(ticketService.assignLabels).toHaveBeenCalledWith(10, [3]);
+    expect(finished).toBe(false);
+    expect(onRefresh).not.toHaveBeenCalled();
+
+    await act(async () => slow.resolve({}));
+    await outcome;
+
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText(ERROR_TEXT)).toBeInTheDocument();
+    expect(screen.queryByText(SUCCESS_TEXT)).not.toBeInTheDocument();
     expect(result.current.isUpdating).toBe(false);
   });
 
