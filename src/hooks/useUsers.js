@@ -33,7 +33,10 @@ export const useUsers = () => {
         notify("Usuario actualizado correctamente");
     };
 
-    const deactivateUser = async (userId, reassignEmail) => {
+    const deactivateUser = async (userId, reassignEmail, pendingEdits) => {
+        if (pendingEdits) {
+            await userService.updateUser(userId, pendingEdits);
+        }
         await userService.deactivateUser(userId, reassignEmail);
         await fetchUsers();
         notify("Usuario desactivado correctamente");
