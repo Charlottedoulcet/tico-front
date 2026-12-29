@@ -5,9 +5,17 @@ export const getAllUsers = async (page = 0, size = 50) => {
   return res.data.content;
 };
 
-export const getAllAdmins = async () => {
-  const res = await api.get("/api/users/admins");
-  return res.data.content;
+export const getAllAdmins = async (size = 50) => {
+  const admins = [];
+  for (let page = 0; ; page++) {
+    const { data } = await api.get("/api/users/admins", { params: { page, size } });
+    const content = data.content ?? [];
+    admins.push(...content);
+    const isLast =
+      data.last ??
+      (data.totalPages !== undefined ? page + 1 >= data.totalPages : content.length < size);
+    if (isLast || content.length === 0) return admins;
+  }
 };
 
 export const createUser = async (formData) => {
