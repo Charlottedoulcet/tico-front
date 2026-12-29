@@ -13,6 +13,7 @@ const LabelForm = ({ name, setName, color, setColor, error }) => {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 error={!!error && !name}
+                slotProps={{ htmlInput: { "aria-describedby": error ? "label-form-error" : undefined } }}
                 size="small"
             />
 
@@ -59,7 +60,7 @@ const LabelForm = ({ name, setName, color, setColor, error }) => {
                 </Popover>
 
                 {error && (
-                    <FormHelperText error sx={{ mt: 1 }}>
+                    <FormHelperText id="label-form-error" error sx={{ mt: 1 }}>
                         {error}
                     </FormHelperText>
                 )}

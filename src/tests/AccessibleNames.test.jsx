@@ -114,7 +114,9 @@ describe("LabelForm", () => {
 
   it("AC5/AC13: el campo nombre se encuentra por rol y nombre", () => {
     render(wrap(<Harness error="Obligatorio" />));
-    expect(screen.getByRole("textbox", { name: "Nombre de la etiqueta" })).toBeInvalid();
+    const field = screen.getByRole("textbox", { name: "Nombre de la etiqueta" });
+    expect(field).toBeInvalid();
+    expect(field).toHaveAccessibleDescription("Obligatorio");
   });
 });
 
@@ -168,6 +170,8 @@ describe("CreateTicketForm", () => {
     await user.click(screen.getByRole("button", { name: /enviar ticket/i }));
     const title = screen.getByRole("textbox", { name: /título del problema/i });
     expect(title).toHaveAccessibleDescription(/entre 5 y 100/i);
+    expect(screen.getByRole("combobox", { name: /etiqueta/i })).toHaveAccessibleDescription(/al menos una etiqueta/i);
+    expect(screen.getByRole("combobox", { name: /prioridad/i })).toHaveAccessibleDescription(/seleccionar prioridad/i);
   });
 });
 
@@ -215,6 +219,12 @@ describe("DeactivateUserModal", () => {
   it("AC11: admin con tickets: el email tiene nombre", () => {
     modal({ id: 1, name: "R", email: "r@x.com", roles: ["ROLE_ADMIN"], openTickets: 2 });
     expect(screen.getByRole("textbox", { name: /email del administrador/i })).toBeInTheDocument();
+  });
+
+  it("AC13: el error de reasignación describe el campo de email", async () => {
+    modal({ id: 1, name: "R", email: "r@x.com", roles: ["ROLE_ADMIN"], openTickets: 2 });
+    await userEvent.click(screen.getByRole("button", { name: /reasignar y desactivar/i }));
+    expect(screen.getByRole("textbox", { name: /email del administrador/i })).toHaveAccessibleDescription(/introduce el email/i);
   });
 
   it("AC11: empleado: checkbox y email del propietario con nombre", async () => {

@@ -75,7 +75,7 @@ const DeactivateUserModal = ({ open, onClose, user, onDeactivate }) => {
                     <TextField
                         fullWidth size="small"
                         placeholder="empleado@cohispania.com"
-                        slotProps={{ htmlInput: { "aria-label": "Email del administrador que recibirá los tickets" } }}
+                        slotProps={{ htmlInput: { "aria-label": "Email del administrador que recibirá los tickets", "aria-describedby": error ? "deactivate-error" : undefined } }}
                         value={reassignEmail}
                         onChange={(e) => { setReassignEmail(e.target.value); setError(""); }}
                         type="email"
@@ -105,7 +105,7 @@ const DeactivateUserModal = ({ open, onClose, user, onDeactivate }) => {
                                 <TextField
                                     fullWidth size="small"
                                     placeholder="jefe@cohispania.com"
-                                    slotProps={{ htmlInput: { "aria-label": "Email del nuevo propietario" } }}
+                                    slotProps={{ htmlInput: { "aria-label": "Email del nuevo propietario", "aria-describedby": error ? "deactivate-error" : undefined } }}
                                     value={reassignEmail}
                                     onChange={(e) => { setReassignEmail(e.target.value); setError(""); }}
                                     type="email"
@@ -121,7 +121,7 @@ const DeactivateUserModal = ({ open, onClose, user, onDeactivate }) => {
                 </Typography>
             )}
 
-            {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
+            {error && <Alert id="deactivate-error" severity="error" sx={{ mt: 2 }}>{error}</Alert>}
         </AppModal>
     );
 };

@@ -149,6 +149,7 @@ export default function CreateTicketForm() {
           <Select
             id="ticket-labels"
             labelId="ticket-labels-label"
+            SelectDisplayProps={{ "aria-describedby": [labelsError && "ticket-labels-load-error", errors.labelIds && "ticket-labels-error"].filter(Boolean).join(" ") || undefined }}
             name="labelIds"
             multiple
             value={form.labelIds}
@@ -174,12 +175,12 @@ export default function CreateTicketForm() {
           </Select>
 
           {labelsError && (
-            <Box sx={{ fontSize: "11px", color: "error.main", mt: "4px" }}>
+            <Box id="ticket-labels-load-error" sx={{ fontSize: "11px", color: "error.main", mt: "4px" }}>
               No se han podido cargar las etiquetas.
             </Box>
           )}
           {errors.labelIds && (
-            <Box sx={{ fontSize: "11px", color: "error.main", mt: "4px" }}>
+            <Box id="ticket-labels-error" sx={{ fontSize: "11px", color: "error.main", mt: "4px" }}>
               {errors.labelIds}
             </Box>
           )}
@@ -192,6 +193,7 @@ export default function CreateTicketForm() {
           <Select
             id="ticket-priority"
             labelId="ticket-priority-label"
+            SelectDisplayProps={{ "aria-describedby": errors.priority ? "ticket-priority-error" : undefined }}
             name="priority"
             value={form.priority}
             onChange={handleChange}
@@ -206,7 +208,7 @@ export default function CreateTicketForm() {
             ))}
           </Select>
           {errors.priority && (
-            <Box sx={{ fontSize: "11px", color: "error.main", mt: "4px" }}>
+            <Box id="ticket-priority-error" sx={{ fontSize: "11px", color: "error.main", mt: "4px" }}>
               {errors.priority}
             </Box>
           )}
