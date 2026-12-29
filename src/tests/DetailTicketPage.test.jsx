@@ -52,7 +52,7 @@ import { ticketService, reopenTicket, closeTicket } from "../services/ticketServ
 import { userService } from "../services/userService";
 import { ticketMessageService } from "../services/ticketMessageService";
 
-const admin = { name: "Admin", email: "admin@test.com", roles: ["ROLE_ADMIN"] };
+const admin = { id: 1, name: "Admin", email: "admin@test.com", roles: ["ROLE_ADMIN"] };
 
 const makeTicket = (id, title) => ({
   id,
@@ -63,7 +63,9 @@ const makeTicket = (id, title) => ({
   priority: "MEDIUM",
   labels: [],
   createdAt: "2025-01-01T10:00:00Z",
+  createdById: 2,
   createdByName: "Otro",
+  assignedToId: 1,
   assignedToName: "Admin",
 });
 
@@ -404,7 +406,7 @@ describe("DetailTicketPage al asignar administrador con más de 20 admins", () =
     userService.getAllAdmins.mockImplementation(() => actual.getAllAdmins());
     useAuth.mockReturnValue({ user: admin });
     ticketService.getTicketById.mockImplementation((id) =>
-      Promise.resolve({ ...TICKETS[id], assignedToName: "Admin 33" })
+      Promise.resolve({ ...TICKETS[id], assignedToId: 33, assignedToName: "Admin 33" })
     );
     ticketMessageService.getMessagesByTicketId.mockImplementation((id) =>
       Promise.resolve(MESSAGES[id])
