@@ -32,7 +32,7 @@ const EditUserModal = ({ open, onClose, onEdit, onError, onNeedsReassign, user }
         const statusChanging = user.isActive !== formData.isActive;
 
         if (deactivating && user.openTickets > 0) {
-            onNeedsReassign(user);
+            onNeedsReassign(user, { name: formData.name, email: formData.email, roles: formData.roles });
             return;
         }
 

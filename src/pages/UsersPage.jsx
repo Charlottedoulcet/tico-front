@@ -31,15 +31,15 @@ const UsersPage = () => {
 
     const handleEditClick   = (user) => { setSelectedUser(user); setEditModalOpen(true); };
 
-    const handleNeedsReassign = (user) => {
+    const handleNeedsReassign = (user, pendingEdits) => {
         setEditModalOpen(false);
-        setUserToDeactivate(user);
+        setUserToDeactivate({ user: { ...user, ...pendingEdits }, pendingEdits });
         setDeactivateModalOpen(true);
     };
 
     const handleDeactivate = async (userId, reassignEmail) => {
         try {
-            await deactivateUser(userId, reassignEmail);
+            await deactivateUser(userId, reassignEmail, userToDeactivate?.pendingEdits);
         } catch (err) {
             handleError(err);
              throw err;
@@ -103,8 +103,7 @@ const UsersPage = () => {
                 open={deactivateModalOpen}
                 onClose={() => { setDeactivateModalOpen(false); setUserToDeactivate(null); }}
                 onDeactivate={handleDeactivate}
-                onError={handleError}
-                user={userToDeactivate}
+                user={userToDeactivate?.user ?? null}
             />
         </Box>
     

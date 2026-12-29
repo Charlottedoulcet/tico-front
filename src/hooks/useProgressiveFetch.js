@@ -8,11 +8,18 @@ export const useProgressiveFetch = (fetchFn, pageSize = 20) => {
     const { enqueueSnackbar } = useSnackbar();
     // Incremented by every new run and on cleanup; a run is stale once it no longer matches.
     const runIdRef = useRef(0);
+    // Saved changes by item id, applied to every list the running fetch publishes so later pages cannot undo them.
+    const patchesRef = useRef(new Map());
+    const withPatches = useCallback((list) => list.map(
+        (item) => (patchesRef.current.has(item.id) ? { ...item, ...patchesRef.current.get(item.id) } : item)
+    ), []);
     const fetchAllData = useCallback(async (options) => {
         // Silent runs keep the current data and the loading/error state until new data arrives.
         const silent = options?.silent === true;
         const runId = ++runIdRef.current;
         const isStale = () => runIdRef.current !== runId;
+        // A new run reads the server state, which already includes earlier saved changes.
+        patchesRef.current = new Map();
         let currentPage = 0;
         let hasMore = true;
         let accumulatedData = [];
@@ -31,7 +38,7 @@ export const useProgressiveFetch = (fetchFn, pageSize = 20) => {
                     break;
                 }
                 accumulatedData = [...accumulatedData, ...newBatch];
-                if (!silent) setData(accumulatedData);
+                if (!silent) setData(withPatches(accumulatedData));
                 if (currentPage === 0) {
                     setLoading(false);
                 }
@@ -42,7 +49,7 @@ export const useProgressiveFetch = (fetchFn, pageSize = 20) => {
                 }
             }
             // A silent run publishes the new list only once every batch has arrived.
-            if (silent) setData(accumulatedData);
+            if (silent) setData(withPatches(accumulatedData));
         } catch (err) {
             if (isStale()) return;
             if (!silent) {
@@ -57,8 +64,13 @@ export const useProgressiveFetch = (fetchFn, pageSize = 20) => {
                 setIsSyncing(false);
             }
         }
-    }, [fetchFn, enqueueSnackbar, pageSize]);
+    }, [fetchFn, enqueueSnackbar, pageSize, withPatches]);
     
+    const patchItem = useCallback((id, changes) => {
+        patchesRef.current.set(id, { ...patchesRef.current.get(id), ...changes });
+        setData(withPatches);
+    }, [withPatches]);
+
     const cancelRun = useCallback(() => { runIdRef.current++; }, []);
 
     // Carga progresiva al montar / cuando cambia fetchFn: efecto legítimo de
@@ -68,5 +80,5 @@ export const useProgressiveFetch = (fetchFn, pageSize = 20) => {
         fetchAllData();
         return cancelRun;
     }, [fetchAllData, cancelRun]);
-    return { data, loading, isSyncing, error, refetch: fetchAllData };
+    return { data, loading, isSyncing, error, refetch: fetchAllData, patchItem };
 };
