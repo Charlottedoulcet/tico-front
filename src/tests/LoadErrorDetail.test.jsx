@@ -50,7 +50,7 @@ import { labelService } from "../services/labelService";
 import { userService } from "../services/userService";
 
 const MESSAGE = "No se han podido cargar los datos.";
-const admin = { name: "Admin", email: "admin@test.com", roles: ["ROLE_ADMIN"] };
+const admin = { id: 1, name: "Admin", email: "admin@test.com", roles: ["ROLE_ADMIN"] };
 
 const ticket = {
   id: 1,
@@ -60,7 +60,9 @@ const ticket = {
   priority: "MEDIUM",
   labels: [],
   createdAt: "2025-01-01T10:00:00Z",
+  createdById: 2,
   createdByName: "Otro",
+  assignedToId: 1,
   assignedToName: "Admin",
 };
 

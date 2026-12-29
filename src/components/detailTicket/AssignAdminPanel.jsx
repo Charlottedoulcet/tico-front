@@ -30,7 +30,7 @@ const AssignAdminPanel = ({ ticket, onRefresh }) => {
         setPrevTicket(ticket);
         setPrevAdmins(admins);
         if (ticket && admins.length > 0) {
-            const matched = admins.find(a => a.name === ticket.assignedToName);
+            const matched = admins.find(a => ticket.assignedToId != null && a.id === ticket.assignedToId);
             setAssignedToId(matched?.id ?? "");
         }
     }

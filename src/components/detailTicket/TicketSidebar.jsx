@@ -6,13 +6,14 @@ import { TICKET_STATUS } from "../../utils/enums";
 
 const TicketSidebar = ({ ticket, isAdmin, currentUser, onRefresh }) => {
 
-  const isAssignedToMe = ticket?.assignedToName === currentUser?.name;
-  const isCreatorEmployee = ticket?.createdByName === currentUser?.name && !isAdmin;
+  const hasId = currentUser?.id != null;
+  const isAssignedToMe = hasId && ticket?.assignedToId != null && ticket.assignedToId === currentUser.id;
+  const isCreatorEmployee = hasId && ticket?.createdById != null && ticket.createdById === currentUser.id && !isAdmin;
   const isClosed = ticket?.status === TICKET_STATUS.CLOSED;
 
   return (
         <Stack spacing={2}>
-            {isAdmin && (
+            {isAdmin && hasId && (
                 <AssignAdminPanel ticket={ticket} onRefresh={onRefresh} />
             )}
             {isAdmin && (
