@@ -41,7 +41,8 @@ export const useUsers = () => {
             await userService.deactivateUser(userId, reassignEmail);
         } catch (err) {
             // The profile edits were already saved: refresh the list so it is not stale.
-            if (pendingEdits) await fetchUsers({ silent: true });
+            // Quiet: if this refresh fails too, only the deactivation error is reported.
+            if (pendingEdits) await fetchUsers({ silent: true, quiet: true });
             throw err;
         }
         await fetchUsers();

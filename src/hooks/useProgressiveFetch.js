@@ -11,6 +11,8 @@ export const useProgressiveFetch = (fetchFn, pageSize = 20) => {
     const fetchAllData = useCallback(async (options) => {
         // Silent runs keep the current data and the loading/error state until new data arrives.
         const silent = options?.silent === true;
+        // Quiet runs leave error reporting to the caller.
+        const quiet = options?.quiet === true;
         const runId = ++runIdRef.current;
         const isStale = () => runIdRef.current !== runId;
         let currentPage = 0;
@@ -49,7 +51,9 @@ export const useProgressiveFetch = (fetchFn, pageSize = 20) => {
                 setData([]);
                 setError(true);
             }
-            enqueueSnackbar(err.friendlyMessage || "Error al sincronizar datos en segundo plano", { variant: "error" });
+            if (!quiet) {
+                enqueueSnackbar(err.friendlyMessage || "Error al sincronizar datos en segundo plano", { variant: "error" });
+            }
             hasMore = false;
         } finally {
             if (!isStale()) {
