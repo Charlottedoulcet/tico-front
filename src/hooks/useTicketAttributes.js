@@ -74,10 +74,11 @@ export const useTicketAttributes = ({ ticket, onRefresh }) => {
                 .filter(n => !currentNames.includes(n))
                 .map(n => availableLabels.find(al => al.name === n)?.id);
             if (labelsToAddIds.some(id => id === undefined)) failed = true;
-            const sendableAddIds = labelsToAddIds.filter(id => id !== undefined);
-            if (sendableAddIds.length > 0) {
-                promises.push(ticketService.assignLabels(ticket.id, sendableAddIds));
-            }
+            // One call per label: assignLabels uses Promise.all inside, so a single
+            // call with several ids would settle before its other requests finish.
+            labelsToAddIds
+                .filter(id => id !== undefined)
+                .forEach(id => promises.push(ticketService.assignLabels(ticket.id, [id])));
 
             ticket.labels
                 .filter(l => !formNames.includes(typeof l === "object" ? l.name : l))
