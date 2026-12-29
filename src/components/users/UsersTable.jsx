@@ -4,6 +4,7 @@ import Chip from "@mui/material/Chip";
 import Link from "@mui/material/Link";
 import IconButton from "@mui/material/IconButton";
 import UserAvatar from "../common/UserAvatar";
+import UserCardMobile from "./UserCardMobile";
 import DataTable from "../common/DataTable";
 import TableToolbar from "../common/TableToolbar";
 import { getRole } from "../../utils/userHelpers";
@@ -47,8 +48,11 @@ const UsersTable = ({ users, onEdit, title = "Usuarios" }) => {
                 sortOption={roleFilter}
                 onSortChange={setRoleFilter}
                 sortOptions={roleOptions}
+                sortLabel="Rol"
             />
-            <DataTable data={filteredUsers} itemsPerPage={5} columns={[
+            <DataTable data={filteredUsers} itemsPerPage={5}
+                mobileRenderer={(user) => <UserCardMobile key={user.id} user={user} onEdit={onEdit} />}
+                columns={[
                     {
                         header: "Nombre",
                         renderCell: (user) => (

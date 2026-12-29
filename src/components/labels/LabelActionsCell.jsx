@@ -1,4 +1,5 @@
-import { Box, Link, Tooltip } from "@mui/material";
+import { useId } from "react";
+import { Box, Link, Tooltip, Typography } from "@mui/material";
 import { Lock as LockIcon } from "@mui/icons-material";
 const actionLinkSx = (color) => ({
     textDecoration: "none",
@@ -9,10 +10,12 @@ const actionLinkSx = (color) => ({
     bgcolor: "transparent",
     cursor: "pointer",
 });
-const LabelActionsCell = ({ label, isInactiveVariant, onEdit, onToggle }) => {
+const BLOCKED_REASON = "Tiene tickets activos. Resuélvelos antes de desactivar.";
+const LabelActionsCell = ({ label, isInactiveVariant, onEdit, onToggle, showReason = false }) => {
+    const reasonId = useId();
     const canToggleOff = label.activeTickets === 0;
     return (
-        <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center" }}>
+        <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", flexWrap: showReason ? "wrap" : "nowrap" }}>
             {!isInactiveVariant && onEdit && (
                 <Box sx={{ width: 70, display: "flex", justifyContent: "center" }}>
                     <Link
@@ -36,7 +39,7 @@ const LabelActionsCell = ({ label, isInactiveVariant, onEdit, onToggle }) => {
                 ) : (
                     <Tooltip
                         title={!canToggleOff
-                            ? "Tiene tickets activos. Resuélvelos antes de desactivar."
+                            ? BLOCKED_REASON
                             : "Desactivar etiqueta"
                         }
                         disableHoverListener={canToggleOff}
@@ -45,6 +48,7 @@ const LabelActionsCell = ({ label, isInactiveVariant, onEdit, onToggle }) => {
                             <Link
                                 component="button"
                                 disabled={!canToggleOff}
+                                aria-describedby={showReason && !canToggleOff ? reasonId : undefined}
                                 onClick={() => canToggleOff && onToggle(label)}
                                 sx={{
                                     ...actionLinkSx(canToggleOff ? "error.main" : "text.disabled"),
@@ -61,6 +65,11 @@ const LabelActionsCell = ({ label, isInactiveVariant, onEdit, onToggle }) => {
                     </Tooltip>
                 )}
             </Box>
+            {showReason && !isInactiveVariant && !canToggleOff && (
+                <Typography id={reasonId} variant="caption" sx={{ width: "100%", textAlign: "center", color: "text.mid", mt: 0.5 }}>
+                    {BLOCKED_REASON}
+                </Typography>
+            )}
         </Box>
     );
 };
