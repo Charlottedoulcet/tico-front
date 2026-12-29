@@ -1,31 +1,49 @@
 import { api } from "./api";
 
-export const createTicket = (ticketData) =>
-  api.post(`/api/tickets`, ticketData);
+export const createTicket = async (ticketData) => {
+  const res = await api.post(`/api/tickets`, ticketData);
+  return res.data;
+};
 
-export const getMyTickets = (page = 0, size = 50) =>
-  api.get(`/api/tickets/my-tickets`,{ params: { page, size } }).then(res => res.data.content);
+export const getMyTickets = async (page = 0, size = 50) => {
+  const res = await api.get(`/api/tickets/my-tickets`, { params: { page, size } });
+  return res.data.content;
+};
 
-export const getAssignedTickets = (page = 0, size = 50) =>
-  api.get(`/api/tickets/assigned`,  { params: { page, size }}).then(res => res.data.content);
+export const getAssignedTickets = async (page = 0, size = 50) => {
+  const res = await api.get(`/api/tickets/assigned`, { params: { page, size } });
+  return res.data.content;
+};
 
-export const getAllTickets = (page = 0, size = 50) =>
-  api.get(`/api/tickets`, { params: { page, size } }).then(res => res.data.content);
+export const getAllTickets = async (page = 0, size = 50) => {
+  const res = await api.get(`/api/tickets`, { params: { page, size } });
+  return res.data.content;
+};
 
-export const closeTicket = (ticketId, closingMessage = "") =>
-  api.patch(`/api/tickets/${ticketId}/close`, { closingMessage });
+export const closeTicket = async (ticketId, closingMessage = "") => {
+  const res = await api.patch(`/api/tickets/${ticketId}/close`, { closingMessage });
+  return res.data;
+};
 
-export const reopenTicket = (ticketId) =>
-  api.patch(`/api/tickets/${ticketId}/reopen`);
+export const reopenTicket = async (ticketId) => {
+  const res = await api.patch(`/api/tickets/${ticketId}/reopen`);
+  return res.data;
+};
 
-export const changePriority = (ticketId, priority) =>
-  api.patch(`/api/tickets/${ticketId}/priority`, { priority });
+export const changePriority = async (ticketId, priority) => {
+  const res = await api.patch(`/api/tickets/${ticketId}/priority`, { priority });
+  return res.data;
+};
 
-export const assignAdmin = (ticketId, adminId) =>
-  api.patch(`/api/tickets/${ticketId}/assign-admin`, { adminId });
+export const assignAdmin = async (ticketId, adminId) => {
+  const res = await api.patch(`/api/tickets/${ticketId}/assign-admin`, { adminId });
+  return res.data;
+};
 
-export const removeLabel = (ticketId, labelId) =>
-  api.delete(`/api/tickets/${ticketId}/labels/${labelId}`);
+export const removeLabel = async (ticketId, labelId) => {
+  const res = await api.delete(`/api/tickets/${ticketId}/labels/${labelId}`);
+  return res.data;
+};
 
 export const getTicketById = async (ticketId) => {
   const response = await api.get(`/api/tickets/${ticketId}/detail`);
@@ -33,8 +51,10 @@ export const getTicketById = async (ticketId) => {
 };
 
 export const assignLabels = async (ticketId, labelIds) => {
-  const promises = labelIds.map(id => api.post(`/api/tickets/${ticketId}/labels/${id}`));
-  return Promise.all(promises);
+  const responses = await Promise.all(
+    labelIds.map(id => api.post(`/api/tickets/${ticketId}/labels/${id}`))
+  );
+  return responses.map(res => res.data);
 };
 
 export const ticketService = {
@@ -48,5 +68,5 @@ export const ticketService = {
   assignLabels,
   removeLabel,
   getTicketById,
-  reopenTicket
+  reopenTicket,
 };

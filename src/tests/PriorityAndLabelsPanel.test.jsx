@@ -84,7 +84,7 @@ describe("PriorityAndLabelsPanel", () => {
         vi.clearAllMocks();
         labelService.getActiveLabels.mockResolvedValue([NUEVA, BUG]);
         ticketService.changePriority.mockResolvedValue({});
-        ticketService.assignLabels.mockResolvedValue({});
+        ticketService.assignLabels.mockResolvedValue([{}]);
         ticketService.removeLabel.mockResolvedValue({});
     });
 
