@@ -243,6 +243,24 @@ describe("MyTickets: orden en el servidor", () => {
     expect(tableReqs("getMyTickets", "CLOSED").every((p) => p.sort === undefined || p.sort === "updatedAt,desc")).toBe(true);
   });
 
+  it("al volver a un orden anterior la tabla empieza en la página 1", async () => {
+    const user = userEvent.setup();
+    renderPage("/");
+    await screen.findAllByText("Ticket 1");
+    await user.click(within(activeSection()).getByRole("button", { name: "Go to page 3" }));
+    await waitFor(() => expect(tableReqs("getMyTickets", ACTIVE).at(-1).page).toBe(2));
+
+    await user.click(sortSelect());
+    await user.click(await screen.findByRole("option", { name: "Estado" }));
+    await waitFor(() => expect(tableReqs("getMyTickets", ACTIVE).at(-1).sort).toBe("status,asc"));
+    await user.click(sortSelect());
+    await user.click(await screen.findByRole("option", { name: "Más recientes" }));
+
+    await waitFor(() => expect(tableReqs("getMyTickets", ACTIVE).at(-1).sort).toBe("updatedAt,desc"));
+    expect(tableReqs("getMyTickets", ACTIVE).at(-1).page).toBe(0);
+    expect(within(activeSection()).getByRole("button", { name: "page 1" })).toHaveAttribute("aria-current", "page");
+  });
+
   it("'Más recientes' envía sort=updatedAt,desc", async () => {
     const user = userEvent.setup();
     renderPage("/");

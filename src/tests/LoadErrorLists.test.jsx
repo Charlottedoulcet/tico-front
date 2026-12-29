@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, act, waitFor, renderHook } from "@testing-library/react";
+import { render, screen, act, within, waitFor, renderHook } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route, Link } from "react-router-dom";
 import { SnackbarProvider } from "notistack";
@@ -170,33 +170,61 @@ describe("MyTickets: error de carga", () => {
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
   });
 
-  it("si falla una petición de tarjeta avisa con un snackbar y las tablas siguen visibles", async () => {
+  it("si falla una tarjeta mantiene las otras cuentas y permite reintentar solo la que falló", async () => {
+    const user = userEvent.setup();
     const ok = serve(ROWS);
+    let failCard = true;
     ticketService.getMyTickets.mockImplementation((params) =>
-      params.size === 1 && params.status === "CLOSED" ? Promise.reject({ friendlyMessage: "Fallo tarjeta" }) : ok(params)
+      failCard && params.size === 1 && params.status === "CLOSED"
+        ? Promise.reject({ friendlyMessage: "Fallo tarjeta" })
+        : ok(params)
     );
     render(wrap(<MyTickets />));
 
     expect(await screen.findByText("Fallo tarjeta")).toBeInTheDocument();
+    const stats = screen.getByRole("region", { name: "Estadísticas de tickets" });
+    const card = (name) => within(stats).getByText(name).closest("article");
+    await waitFor(() => expect(card("Abiertos")).toHaveTextContent("12"));
+    expect(card("Cerrados")).toHaveTextContent("-");
     expect((await screen.findAllByText("Ticket 1"))[0]).toBeInTheDocument();
     expect((await screen.findAllByText("Cerrado 30"))[0]).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Reintentar" })).not.toBeInTheDocument();
+
+    failCard = false;
+    const openRequests = () => ticketService.getMyTickets.mock.calls.filter(([p]) => p.size === 1 && p.status === "OPEN").length;
+    const before = openRequests();
+    await user.click(screen.getByRole("button", { name: "Reintentar contadores" }));
+
+    await waitFor(() => expect(card("Cerrados")).toHaveTextContent("1"));
+    expect(card("Abiertos")).toHaveTextContent("12");
+    expect(openRequests()).toBe(before);
+    expect(screen.queryByRole("button", { name: "Reintentar contadores" })).not.toBeInTheDocument();
   });
 
-  it("si falla una página posterior avisa con un snackbar y la otra tabla no se vacía", async () => {
+  it("si falla una página posterior avisa, la tabla afectada no muestra la página anterior y permite reintentar", async () => {
     const user = userEvent.setup();
     const ok = serve(ROWS);
+    let failPage = true;
     ticketService.getMyTickets.mockImplementation((params) =>
-      params.page === 1 && params.status === ACTIVE ? Promise.reject({ friendlyMessage: "Fallo página" }) : ok(params)
+      failPage && params.page === 1 && params.status === ACTIVE ? Promise.reject({ friendlyMessage: "Fallo página" }) : ok(params)
     );
     render(wrap(<MyTickets />));
     await screen.findAllByText("Ticket 1");
+    const activeTable = () => screen.getByRole("region", { name: "Tabla de Tickets activos" });
 
-    await user.click(screen.getByRole("button", { name: "Go to page 2" }));
+    await user.click(within(activeTable()).getByRole("button", { name: "Go to page 2" }));
 
     expect(await screen.findByText("Fallo página")).toBeInTheDocument();
+    expect(await within(activeTable()).findByRole("button", { name: "Reintentar" })).toBeInTheDocument();
+    expect(within(activeTable()).queryByText("Ticket 1")).not.toBeInTheDocument();
     expect(screen.getAllByText("Cerrado 30")[0]).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Reintentar" })).not.toBeInTheDocument();
+
+    failPage = false;
+    await user.click(within(activeTable()).getByRole("button", { name: "Reintentar" }));
+
+    expect((await within(activeTable()).findAllByText("Ticket 6"))[0]).toBeInTheDocument();
+    expect(within(activeTable()).queryByRole("button", { name: "Reintentar" })).not.toBeInTheDocument();
+    expect(within(activeTable()).getByRole("button", { name: "page 2" })).toHaveAttribute("aria-current", "page");
   });
 
   it("un fallo de la lista anterior no muestra error en la lista nueva", async () => {

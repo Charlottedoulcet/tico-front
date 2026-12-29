@@ -2,6 +2,7 @@ import { Paper, Box, Typography, Link } from "@mui/material";
 import { ArrowForward as ArrowIcon} from "@mui/icons-material";
 import React from "react";
 import DataTable from "../common/DataTable";
+import LoadError from "../common/LoadError";
 import TableToolbar from "../common/TableToolbar";
 import { useLocation, Link as RouterLink } from "react-router-dom";
 import EnumChip from "../common/EnumChip";
@@ -10,7 +11,7 @@ import LatestDateInfo from "./LatestDateInfo";
 import TicketCardMobile from "./TicketCardMobile";
 import { STATUS_CONFIG, PRIORITY_CONFIG } from "../../utils/enums";
 
- const TicketTable = ({ title, tickets, totalElements, page, onPageChange, searchQuery = "", onSearchChange, sortOption = "recent", onSortChange, showFilter = false, variant = "default" }) => {
+ const TicketTable = ({ title, tickets, totalElements, page, onPageChange, loadFailed = false, onRetry, searchQuery = "", onSearchChange, sortOption = "recent", onSortChange, showFilter = false, variant = "default" }) => {
     const location = useLocation();
 
 return (
@@ -31,6 +32,9 @@ return (
                     ...(variant === "all" ? [{ value: "unassigned", label: "Sin asignar" }] : [])
                 ]}
             />
+            {loadFailed ? (
+                <LoadError onRetry={onRetry} minHeight="160px" />
+            ) : (
             <DataTable 
                 columns={[
                         { header: "ID", renderCell: (t) => <Typography sx={{ fontWeight: 700, color: 'primary.main', fontSize: "13px" }}>TIC-{t.id}</Typography> },
@@ -70,6 +74,7 @@ return (
                     />
                 )}
             />
+            )}
         </Paper>
     );
  }

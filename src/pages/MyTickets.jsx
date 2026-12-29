@@ -1,4 +1,4 @@
-import { Box } from "@mui/material";
+import { Box, Button } from "@mui/material";
 import { useNavigate } from "react-router-dom";
 import React, { useCallback, useEffect, useState } from "react";
 import { ticketService } from "../services/ticketService";
@@ -10,6 +10,7 @@ import LoadError from "../components/common/LoadError";
 import { useServerFetch } from "../hooks/useProgressiveFetch";
 
 const PAGE_SIZE = 5;
+const countOf = (filter) => ({ ...filter, page: 0, size: 1 });
 const SEARCH_DEBOUNCE_MS = 300;
 const ACTIVE_STATUS = "OPEN,IN_PROGRESS";
 const LIST_BY_VIEW = { assigned: "getAssignedTickets", all: "getAllTickets", default: "getMyTickets" };
@@ -38,6 +39,8 @@ const useTicketTable = (listTickets, status) => {
   const search = useDebouncedValue(searchInput.trim(), SEARCH_DEBOUNCE_MS);
   const queryKey = `${sortOption}|${search}`;
   const [pageState, setPageState] = useState({ index: 0, key: queryKey });
+  // A new query always starts on page 1; adjusted while rendering so going back to an old query does not revive its page.
+  if (pageState.key !== queryKey) setPageState({ index: 0, key: queryKey });
   const pageIndex = pageState.key === queryKey ? pageState.index : 0;
 
   const fetchPage = useCallback(
@@ -51,7 +54,7 @@ const useTicketTable = (listTickets, status) => {
     }),
     [listTickets, pageIndex, status, sortOption, search]
   );
-  const { result, loading, error, refetch } = useServerFetch(fetchPage);
+  const { result, loading, error, failed, refetch } = useServerFetch(fetchPage);
 
   return {
     loading,
@@ -62,6 +65,8 @@ const useTicketTable = (listTickets, status) => {
       tickets: result?.content ?? [],
       totalElements: result?.totalElements ?? 0,
       page: pageIndex + 1,
+      loadFailed: failed,
+      onRetry: refetch,
       onPageChange: (newPage) => setPageState({ index: newPage - 1, key: queryKey }),
       searchQuery: searchInput,
       onSearchChange: setSearchInput,
@@ -79,20 +84,26 @@ const MyTicketsContent = ({ viewType = "default" }) => {
   const active = useTicketTable(listTickets, ACTIVE_STATUS);
   const closed = useTicketTable(listTickets, "CLOSED");
 
-  // One size=1 request per card; only totalElements is read.
-  const fetchCounts = useCallback(async () => {
-    const filters = [{ status: "OPEN" }, { status: "IN_PROGRESS" }, { status: "CLOSED" }, ...(isAll ? [{ unassigned: true }] : [])];
-    const pages = await Promise.all(filters.map((filter) => listTickets({ page: 0, size: 1, ...filter })));
-    return pages.map((page) => page.totalElements);
-  }, [listTickets, isAll]);
-  const { result: counts } = useServerFetch(fetchCounts);
-
-  const stats = [
-    { label: "Abiertos", value: counts?.[0] ?? "-", color: "primary.main" },
-    { label: "En curso", value: counts?.[1] ?? "-", color: "secondary.main" },
-    { label: "Cerrados", value: counts?.[2] ?? "-", color: "text.subtle" },
-    ...(isAll ? [{ label: "Sin asignar", value: counts?.[3] ?? "-", color: "success.main" }] : []),
+  // One independent size=1 request per card; only totalElements is read.
+  const fetchOpen = useCallback(async () => (await listTickets(countOf({ status: "OPEN" }))).totalElements, [listTickets]);
+  const fetchInProgress = useCallback(async () => (await listTickets(countOf({ status: "IN_PROGRESS" }))).totalElements, [listTickets]);
+  const fetchClosed = useCallback(async () => (await listTickets(countOf({ status: "CLOSED" }))).totalElements, [listTickets]);
+  const fetchUnassigned = useCallback(
+    async () => (isAll ? (await listTickets(countOf({ unassigned: true }))).totalElements : null),
+    [listTickets, isAll]
+  );
+  const open = useServerFetch(fetchOpen);
+  const inProgress = useServerFetch(fetchInProgress);
+  const closedCount = useServerFetch(fetchClosed);
+  const unassigned = useServerFetch(fetchUnassigned);
+  const cards = [
+    { label: "Abiertos", color: "primary.main", ...open },
+    { label: "En curso", color: "secondary.main", ...inProgress },
+    { label: "Cerrados", color: "text.subtle", ...closedCount },
+    ...(isAll ? [{ label: "Sin asignar", color: "success.main", ...unassigned }] : []),
   ];
+  const stats = cards.map(({ label, color, result }) => ({ label, color, value: result ?? "-" }));
+  const retryCards = () => cards.filter((card) => card.error).forEach((card) => card.refetch());
 
   const pageTitles = {
     assigned: "Tickets Asignados",
@@ -124,6 +135,9 @@ const MyTicketsContent = ({ viewType = "default" }) => {
             onActionClick={() => navigate("/tickets")}
           />
 
+          {cards.some((card) => card.error) && (
+            <Button onClick={retryCards} sx={{ mb: 2 }}>Reintentar contadores</Button>
+          )}
           <StatCards stats={stats}  />
 
           <TicketTable

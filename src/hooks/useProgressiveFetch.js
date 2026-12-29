@@ -84,10 +84,12 @@ export const useProgressiveFetch = (fetchFn, pageSize = 20) => {
 };
 
 // Loads one server page (or any single async result). Only the latest run may publish its outcome.
-// Once a result exists it stays visible while newer runs load; a failed run then only shows a snackbar.
+// A previous result stays visible while a newer request loads. If that request fails, `failed` is true
+// until the request changes or is retried, so callers can show an error instead of the old result.
 export const useServerFetch = (fetchFn) => {
     const [result, setResult] = useState(null);
-    const [failed, setFailed] = useState(false);
+    // Remembers which request failed, so the flag clears by itself when the request changes.
+    const [failure, setFailure] = useState(null);
     const { enqueueSnackbar } = useSnackbar();
     const runIdRef = useRef(0);
     const run = useCallback(async () => {
@@ -96,10 +98,10 @@ export const useServerFetch = (fetchFn) => {
             const res = await fetchFn();
             if (runIdRef.current !== runId) return;
             setResult(res);
-            setFailed(false);
+            setFailure(null);
         } catch (err) {
             if (runIdRef.current !== runId) return;
-            setFailed(true);
+            setFailure({ fetchFn });
             enqueueSnackbar(err.friendlyMessage || "Error al cargar los datos", { variant: "error" });
         }
     }, [fetchFn, enqueueSnackbar]);
@@ -111,8 +113,9 @@ export const useServerFetch = (fetchFn) => {
         return cancelRun;
     }, [run, cancelRun]);
     const refetch = useCallback(() => {
-        setFailed(false);
+        setFailure(null);
         return run();
     }, [run]);
-    return { result, loading: result === null && !failed, error: result === null && failed, refetch };
+    const failed = failure?.fetchFn === fetchFn;
+    return { result, loading: result === null && !failed, error: result === null && failed, failed, refetch };
 };
