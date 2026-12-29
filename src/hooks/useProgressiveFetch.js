@@ -8,16 +8,20 @@ export const useProgressiveFetch = (fetchFn, pageSize = 20) => {
     const { enqueueSnackbar } = useSnackbar();
     // Incremented by every new run and on cleanup; a run is stale once it no longer matches.
     const runIdRef = useRef(0);
-    const fetchAllData = useCallback(async () => {
+    const fetchAllData = useCallback(async (options) => {
+        // Silent runs keep the current data and the loading/error state until new data arrives.
+        const silent = options?.silent === true;
         const runId = ++runIdRef.current;
         const isStale = () => runIdRef.current !== runId;
         let currentPage = 0;
         let hasMore = true;
         let accumulatedData = [];
-        setLoading(true);
         setIsSyncing(true);
-        setError(false);
-        setData([]); 
+        if (!silent) {
+            setLoading(true);
+            setError(false);
+            setData([]);
+        }
         try {
             while (hasMore) {
                 const newBatch = await fetchFn(currentPage, pageSize);
@@ -27,7 +31,7 @@ export const useProgressiveFetch = (fetchFn, pageSize = 20) => {
                     break;
                 }
                 accumulatedData = [...accumulatedData, ...newBatch];
-                setData(accumulatedData); 
+                if (!silent) setData(accumulatedData);
                 if (currentPage === 0) {
                     setLoading(false);
                 }
@@ -37,10 +41,14 @@ export const useProgressiveFetch = (fetchFn, pageSize = 20) => {
                     currentPage++;
                 }
             }
+            // A silent run publishes the new list only once every batch has arrived.
+            if (silent) setData(accumulatedData);
         } catch (err) {
             if (isStale()) return;
-            setData([]);
-            setError(true);
+            if (!silent) {
+                setData([]);
+                setError(true);
+            }
             enqueueSnackbar(err.friendlyMessage || "Error al sincronizar datos en segundo plano", { variant: "error" });
             hasMore = false;
         } finally {

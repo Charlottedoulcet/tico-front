@@ -1,14 +1,14 @@
 import { Paper, Box, TableContainer, Table, TableHead, TableRow, TableCell, TableBody, Pagination } from "@mui/material";
 import React, { useState } from "react";
 
-const DataTable = ({ columns, data, mobileRenderer, itemsPerPage }) => {
+const DataTable = ({ columns, data, mobileRenderer, itemsPerPage, resetKey = data }) => {
   const [currentPage, setCurrentPage] = useState(1);
-  // Vuelve a la página 1 cuando cambia el dataset (nuevo filtro/búsqueda),
+  // Vuelve a la página 1 cuando cambia resetKey (por defecto el dataset: nuevo filtro/búsqueda),
   // ajustado durante el render en vez de en un efecto para evitar el
   // parpadeo de una página obsoleta antes del repintado.
-  const [prevData, setPrevData] = useState(data);
-  if (data !== prevData) {
-    setPrevData(data);
+  const [prevKey, setPrevKey] = useState(resetKey);
+  if (resetKey !== prevKey) {
+    setPrevKey(resetKey);
     setCurrentPage(1);
   }
 

@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 
 export const useLabelForm = ({ mode = "create", onSuccess, onError }) => {
     const [name, setName] = useState("");
@@ -6,12 +6,27 @@ export const useLabelForm = ({ mode = "create", onSuccess, onError }) => {
     const [error, setError] = useState("");
     const [isSuccess, setIsSuccess] = useState(false);
 
+    const closeTimerRef = useRef(null);
+
+    const mountedRef = useRef(true);
+
+    useEffect(() => {
+        mountedRef.current = true;
+        return () => {
+            mountedRef.current = false;
+            clearTimeout(closeTimerRef.current);
+        };
+    }, []);
+
+    const cancelClose = useCallback(() => clearTimeout(closeTimerRef.current), []);
+
     const reset = useCallback(() => {
+        cancelClose();
         setName("");
         setColor("#f28a2e");
         setError("");
         setIsSuccess(false);
-    }, []);
+    }, [cancelClose]);
 
     const load = useCallback((label) => {
         setName(label.name);
@@ -23,8 +38,9 @@ export const useLabelForm = ({ mode = "create", onSuccess, onError }) => {
         try {
             if (mode === "create") {
                 await onSuccess({ name: name.trim(), color });
+                if (!mountedRef.current) return;
                 setIsSuccess(true);
-                setTimeout(onClose, 1500);
+                closeTimerRef.current = setTimeout(onClose, 1500);
             } else {
                 await onSuccess(labelRef, name.trim(), color);
                 onClose();
@@ -38,5 +54,5 @@ export const useLabelForm = ({ mode = "create", onSuccess, onError }) => {
         }
     }, [mode, name, color, onSuccess, onError]);
 
-    return { name, setName, color, setColor, error, setError, isSuccess, load, reset, handleSubmit };
+    return { name, setName, color, setColor, error, setError, isSuccess, load, cancelClose, reset, handleSubmit };
 };
