@@ -82,3 +82,37 @@ export const useProgressiveFetch = (fetchFn, pageSize = 20) => {
     }, [fetchAllData, cancelRun]);
     return { data, loading, isSyncing, error, refetch: fetchAllData, patchItem };
 };
+
+// Loads one server page (or any single async result). Only the latest run may publish its outcome.
+// Once a result exists it stays visible while newer runs load; a failed run then only shows a snackbar.
+export const useServerFetch = (fetchFn) => {
+    const [result, setResult] = useState(null);
+    const [failed, setFailed] = useState(false);
+    const { enqueueSnackbar } = useSnackbar();
+    const runIdRef = useRef(0);
+    const run = useCallback(async () => {
+        const runId = ++runIdRef.current;
+        try {
+            const res = await fetchFn();
+            if (runIdRef.current !== runId) return;
+            setResult(res);
+            setFailed(false);
+        } catch (err) {
+            if (runIdRef.current !== runId) return;
+            setFailed(true);
+            enqueueSnackbar(err.friendlyMessage || "Error al cargar los datos", { variant: "error" });
+        }
+    }, [fetchFn, enqueueSnackbar]);
+    const cancelRun = useCallback(() => { runIdRef.current++; }, []);
+    useEffect(() => {
+        // Syncs with the backend when the request changes; state is set after the await.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        run();
+        return cancelRun;
+    }, [run, cancelRun]);
+    const refetch = useCallback(() => {
+        setFailed(false);
+        return run();
+    }, [run]);
+    return { result, loading: result === null && !failed, error: result === null && failed, refetch };
+};

@@ -39,7 +39,7 @@ La aplicación consume una API REST en Spring Boot ([ver README Backend](../tico
 - Implementar autenticación JWT con contexto persistente (localStorage)
 - Gestionar la UI por rol (ADMIN vs EMPLOYEE) con rutas protegidas
 - Aplicar un sistema de diseño consistente con MUI v9 y un tema personalizado (colores corporativos de CoHispania)
-- Implementar scroll infinito y carga progresiva de tickets
+- Paginar los tickets en el servidor: solo se carga la página visible
 
 ---
 
@@ -49,7 +49,7 @@ La aplicación consume una API REST en Spring Boot ([ver README Backend](../tico
 - 🔑 **Control de acceso por rol** — ADMIN y EMPLOYEE con vistas y rutas diferenciadas
 - ✉️ **Activación de cuenta** — página de activación con código recibido por email
 - 🔒 **Reseteo de contraseña** — flujo completo de recuperación desde el login
-- 🎫 **Mis tickets** — vista paginada con scroll infinito para el empleado
+- 🎫 **Mis tickets** — vista con dos tablas (activos y cerrados) paginadas en el servidor, con búsqueda, orden y contadores sobre todos los tickets
 - 📋 **Todos los tickets** — vista global paginada para el ADMIN
 - 🔎 **Detalle de ticket** — panel completo con historial de mensajes, estado, prioridad, etiquetas y acciones del admin
 - 💬 **Mensajería interna** — envío y recepción de mensajes en el hilo del ticket
@@ -159,7 +159,7 @@ src/
 │   ├── useInfiniteScroll.js           → Scroll infinito genérico
 │   ├── useLabelForm.js                → Estado del formulario de etiquetas
 │   ├── useLabels.js                   → Carga y gestión de etiquetas
-│   ├── useProgressiveFetch.js         → Carga progresiva de datos paginados
+│   ├── useProgressiveFetch.js         → Carga progresiva de datos paginados (usuarios, etiquetas) y carga de una página del servidor (`useServerFetch`, tickets)
 │   ├── useTicketAttributes.js         → Atributos de ticket (estado, prioridad, admins)
 │   └── useUsers.js                    → Carga y gestión de usuarios
 │
@@ -393,7 +393,7 @@ El frontend se comunica con la API REST mediante **Axios**. La URL base se confi
 
 Los tokens JWT se inyectan automáticamente en cada petición mediante un **interceptor de request** en `api.js`. Ante una respuesta `401`, el interceptor cierra la sesión del usuario y redirige a `/login`.
 
-Todas las funciones de servicio usan `async/await` y devuelven el cuerpo de la respuesta (nunca la respuesta de Axios). Las listas paginadas devuelven el array `content`, y `authService.login` devuelve `{ token, user }`.
+Todas las funciones de servicio usan `async/await` y devuelven el cuerpo de la respuesta (nunca la respuesta de Axios). Las listas paginadas devuelven el array `content` (excepto `getMyTickets`, `getAssignedTickets` y `getAllTickets`, que reciben un objeto de parámetros y devuelven la página completa con `totalElements`), y `authService.login` devuelve `{ token, user }`.
 
 | Servicio                  | Descripción                                                                               |
 | ------------------------- | ----------------------------------------------------------------------------------------- |

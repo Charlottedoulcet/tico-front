@@ -1,6 +1,6 @@
 import { Paper, Box, Typography, Link } from "@mui/material";
 import { ArrowForward as ArrowIcon} from "@mui/icons-material";
-import React, { useState, useMemo } from "react";
+import React from "react";
 import DataTable from "../common/DataTable";
 import TableToolbar from "../common/TableToolbar";
 import { useLocation, Link as RouterLink } from "react-router-dom";
@@ -10,38 +10,8 @@ import LatestDateInfo from "./LatestDateInfo";
 import TicketCardMobile from "./TicketCardMobile";
 import { STATUS_CONFIG, PRIORITY_CONFIG } from "../../utils/enums";
 
- const TicketTable = ({ title, tickets, showFilter = false, variant = "default" }) => {
-    const [sortOption, setSortOption] = useState("recent");
-    const [searchQuery, setSearchQuery] = useState("");
+ const TicketTable = ({ title, tickets, totalElements, page, onPageChange, searchQuery = "", onSearchChange, sortOption = "recent", onSortChange, showFilter = false, variant = "default" }) => {
     const location = useLocation();
-
-    const processedTickets = useMemo(() => {
-        let filtered = tickets;
-        if (searchQuery.trim() !== "") {
-            const query = searchQuery.trim().toLowerCase();
-            filtered = tickets.filter(t => 
-                t.title.toLowerCase().includes(query) || 
-                t.id.toString().includes(query) 
-            );
-        }
-        if (sortOption === "unassigned") {
-            filtered = filtered.filter(t => !t.assignedToId);
-        }
-        const sorted = [...filtered];
-        const getMaxDate = (t) => Math.max(new Date(t.createdAt), new Date(t.updatedAt || t.createdAt));
-        const sorters = {
-            recent:   (a, b) => getMaxDate(b) - getMaxDate(a),
-            oldest:   (a, b) => getMaxDate(a) - getMaxDate(b),
-            priority: (a, b) => (PRIORITY_CONFIG[b.priority]?.weight || 0) - (PRIORITY_CONFIG[a.priority]?.weight || 0),
-            status: (a,b) => (STATUS_CONFIG[b.status]?.weight|| 0) - (STATUS_CONFIG[a.status]?.weight|| 0)
-        };
-        if (sorters[sortOption]) {
-            sorted.sort(sorters[sortOption]);
-        }else if (sortOption === "unassigned"){
-            sorted.sort(sorters.recent); 
-        }
-        return sorted;
-    }, [tickets, sortOption, searchQuery]);
 
 return (
         <Paper component="section" aria-label={`Tabla de ${title}`} sx={{ borderRadius: 2, boxShadow: 1, mb: 4, overflow: "hidden", width: '100%', bgcolor: 'background.paper' }}>
@@ -49,10 +19,10 @@ return (
                 title={title}
                 showFilter={showFilter}
                 searchQuery={searchQuery}
-                onSearchChange={setSearchQuery}
+                onSearchChange={onSearchChange}
                 searchPlaceholder="Buscar ID o título..."
                 sortOption={sortOption}
-                onSortChange={setSortOption}
+                onSortChange={onSortChange}
                 sortOptions={[
                     { value: "recent", label: "Más recientes" },
                     { value: "oldest", label: "Más antiguos" },
@@ -60,7 +30,6 @@ return (
                     { value: "status", label: "Estado" },
                     ...(variant === "all" ? [{ value: "unassigned", label: "Sin asignar" }] : [])
                 ]}
-                totalItems={tickets.length}
             />
             <DataTable 
                 columns={[
@@ -87,8 +56,11 @@ return (
                             )
                         }
                     ].filter(Boolean)}
-                data={processedTickets} 
+                data={tickets}
                 itemsPerPage={5}
+                page={page}
+                totalElements={totalElements}
+                onPageChange={onPageChange}
                 mobileRenderer={(ticket) => (
                     <TicketCardMobile 
                         key={ticket.id} 

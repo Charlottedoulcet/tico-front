@@ -5,20 +5,20 @@ export const createTicket = async (ticketData) => {
   return res.data;
 };
 
-export const getMyTickets = async (page = 0, size = 50) => {
-  const res = await api.get(`/api/tickets/my-tickets`, { params: { page, size } });
-  return res.data.content;
+// Sends only the filters that have a value and resolves to the whole page ({ content, totalElements, ... }).
+const getTicketPage = async (path, { page = 0, size = 50, ...filters } = {}) => {
+  const params = Object.fromEntries(
+    Object.entries({ page, size, ...filters }).filter(([, value]) => value !== undefined && value !== null && value !== "")
+  );
+  const res = await api.get(path, { params });
+  return res.data;
 };
 
-export const getAssignedTickets = async (page = 0, size = 50) => {
-  const res = await api.get(`/api/tickets/assigned`, { params: { page, size } });
-  return res.data.content;
-};
+export const getMyTickets = (params) => getTicketPage(`/api/tickets/my-tickets`, params);
 
-export const getAllTickets = async (page = 0, size = 50) => {
-  const res = await api.get(`/api/tickets`, { params: { page, size } });
-  return res.data.content;
-};
+export const getAssignedTickets = (params) => getTicketPage(`/api/tickets/assigned`, params);
+
+export const getAllTickets = (params) => getTicketPage(`/api/tickets`, params);
 
 export const closeTicket = async (ticketId, closingMessage = "", version) => {
   const res = await api.patch(`/api/tickets/${ticketId}/close`, { closingMessage, version });
