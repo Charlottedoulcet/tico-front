@@ -106,9 +106,9 @@ describe("LabelForm", () => {
     const swatch = screen.getByRole("button", { name: /color/i });
     swatch.focus();
     await user.keyboard(key);
-    expect(await screen.findByLabelText(/selector de color|elegir color|color/i, { selector: "div" })).toBeInTheDocument();
+    expect(await screen.findByLabelText("Selector de color de etiqueta")).toBeInTheDocument();
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByLabelText(/selector de color|elegir color|color/i, { selector: "div" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByLabelText("Selector de color de etiqueta")).not.toBeInTheDocument());
     expect(swatch).toHaveFocus();
   });
 

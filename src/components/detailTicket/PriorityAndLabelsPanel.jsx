@@ -53,11 +53,12 @@ const PriorityAndLabelsPanel = ({ ticket, isAssignedToMe, isClosed, onRefresh })
     return (
         <>
             <Paper elevation={0} sx={{ p: 2, borderRadius: 3, bgcolor: "background.paper", border: "1px solid", borderColor: "border.soft" }}>
-                <Typography variant="caption" sx={{ fontWeight: 700, color: "text.secondary", display: "block", mb: 1.5 }}>
+                <Typography id="priority-label" variant="caption" sx={{ fontWeight: 700, color: "text.secondary", display: "block", mb: 1.5 }}>
                     PRIORIDAD
                 </Typography>
                 <FormControl component="fieldset" disabled={!isEditing || isClosed} sx={{ width: "100%", mb: 2 }}>
                     <RadioGroup
+                        aria-labelledby="priority-label"
                         value={formData.priority}
                         onChange={e => setFormData(prev => ({ ...prev, priority: e.target.value }))}
                     >

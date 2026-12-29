@@ -75,6 +75,7 @@ const DeactivateUserModal = ({ open, onClose, user, onDeactivate }) => {
                     <TextField
                         fullWidth size="small"
                         placeholder="empleado@cohispania.com"
+                        slotProps={{ htmlInput: { "aria-label": "Email del administrador que recibirá los tickets" } }}
                         value={reassignEmail}
                         onChange={(e) => { setReassignEmail(e.target.value); setError(""); }}
                         type="email"
@@ -104,6 +105,7 @@ const DeactivateUserModal = ({ open, onClose, user, onDeactivate }) => {
                                 <TextField
                                     fullWidth size="small"
                                     placeholder="jefe@cohispania.com"
+                                    slotProps={{ htmlInput: { "aria-label": "Email del nuevo propietario" } }}
                                     value={reassignEmail}
                                     onChange={(e) => { setReassignEmail(e.target.value); setError(""); }}
                                     type="email"

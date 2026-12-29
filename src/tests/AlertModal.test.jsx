@@ -84,7 +84,8 @@ describe("AlertModal", () => {
             message: "Mensaje",
         });
 
-        await userEvent.click(screen.getByRole("button", { name: /cerrar/i }));
+        // The modal now has two "Cerrar" buttons (X and action); click the action one.
+        await userEvent.click(screen.getAllByRole("button", { name: /cerrar/i }).at(-1));
 
         expect(onCloseMock).toHaveBeenCalledTimes(1);
     });
