@@ -28,8 +28,10 @@ const DetailTicketContent = ({ id }) => {
       setLoading(true);
       const data = await ticketService.getTicketById(id);
       setTicket(data);
+      return true;
     } catch (err) {
       enqueueSnackbar(err.friendlyMessage || "Error al cargar el ticket", { variant: "error" });
+      return false;
     } finally {
       setLoading(false);
     }
