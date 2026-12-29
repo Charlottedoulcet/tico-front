@@ -12,6 +12,7 @@ import LabelsPage from "../pages/LabelsPage.jsx";
 import { useProgressiveFetch } from "../hooks/useProgressiveFetch.js";
 import { useLabelForm } from "../hooks/useLabelForm.js";
 import LoadError from "../components/common/LoadError.jsx";
+import CreateLabelModal from "../components/labels/CreateLabelModal.jsx";
 
 vi.mock("../services/ticketService", () => ({
   ticketService: {
@@ -484,6 +485,29 @@ describe("LabelsPage: crear etiqueta", () => {
     expect(await screen.findByRole("textbox", { name: "Nombre de la etiqueta" })).toHaveValue("");
     expect(screen.queryByText(SUCCESS)).not.toBeInTheDocument();
   }, 10000);
+
+  it("cerrar el éxito cerca del plazo cancela el cierre automático pendiente", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const onClose = vi.fn();
+      render(wrap(<CreateLabelModal open onClose={onClose} onCreate={async () => {}} onError={() => {}} />));
+
+      await user.type(screen.getByRole("textbox", { name: "Nombre de la etiqueta" }), "Nueva");
+      await user.click(screen.getByRole("button", { name: "Guardar Etiqueta" }));
+      expect(await screen.findByText(SUCCESS)).toBeInTheDocument();
+
+      // Close 100 ms before the 1.5 s auto-close; the delayed reset (200 ms) would only run after it.
+      await act(async () => { vi.advanceTimersByTime(1400); });
+      await user.keyboard("{Escape}");
+      expect(onClose).toHaveBeenCalledTimes(1);
+
+      await act(async () => { vi.advanceTimersByTime(400); });
+      expect(onClose).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it("se puede crear y cerrar la pantalla de éxito solo con el teclado", async () => {
     const user = userEvent.setup();

@@ -18,13 +18,15 @@ export const useLabelForm = ({ mode = "create", onSuccess, onError }) => {
         };
     }, []);
 
+    const cancelClose = useCallback(() => clearTimeout(closeTimerRef.current), []);
+
     const reset = useCallback(() => {
-        clearTimeout(closeTimerRef.current);
+        cancelClose();
         setName("");
         setColor("#f28a2e");
         setError("");
         setIsSuccess(false);
-    }, []);
+    }, [cancelClose]);
 
     const load = useCallback((label) => {
         setName(label.name);
@@ -52,5 +54,5 @@ export const useLabelForm = ({ mode = "create", onSuccess, onError }) => {
         }
     }, [mode, name, color, onSuccess, onError]);
 
-    return { name, setName, color, setColor, error, setError, isSuccess, load, reset, handleSubmit };
+    return { name, setName, color, setColor, error, setError, isSuccess, load, cancelClose, reset, handleSubmit };
 };

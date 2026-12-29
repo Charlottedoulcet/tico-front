@@ -11,6 +11,7 @@ const CreateLabelModal = ({ open, onClose, onCreate, onError }) => {
         color, setColor,
         error, setError,
         isSuccess,
+        cancelClose,
         reset,
         handleSubmit
     } = useLabelForm({ mode: "create", onSuccess: onCreate, onError });
@@ -22,6 +23,7 @@ const CreateLabelModal = ({ open, onClose, onCreate, onError }) => {
     }, [isSuccess]);
 
     const handleClose = () => {
+        cancelClose();
         onClose();
         setTimeout(reset, 200);
     };
