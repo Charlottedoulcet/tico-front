@@ -74,6 +74,26 @@ describe("services: cada función resuelve al cuerpo de la respuesta", () => {
     }
   });
 
+  it("getAllAdmins devuelve los 45 admins de varias páginas, en orden y sin duplicados", async () => {
+    const all = Array.from({ length: 45 }, (_, i) => ({ id: i + 1, name: `Admin ${i + 1}` }));
+    server.use(
+      http.get(`${BASE}/api/users/admins`, ({ request }) => {
+        const url = new URL(request.url);
+        const p = Number(url.searchParams.get("page") ?? 0);
+        const size = Number(url.searchParams.get("size") ?? 20);
+        const content = all.slice(p * size, (p + 1) * size);
+        const totalPages = Math.ceil(all.length / size);
+        return HttpResponse.json({
+          content,
+          totalPages,
+          totalElements: all.length,
+          last: p >= totalPages - 1,
+        });
+      })
+    );
+    await expect(userService.getAllAdmins()).resolves.toEqual(all);
+  });
+
   it("getMessagesByTicketId mantiene su fallback content ?? data ?? []", async () => {
     respond("get", "/api/tickets/1/messages", page([{ id: 1 }]));
     await expect(ticketMessageService.getMessagesByTicketId(1)).resolves.toEqual([{ id: 1 }]);

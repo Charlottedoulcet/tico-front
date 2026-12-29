@@ -1,5 +1,7 @@
 import React from "react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, beforeAll, afterEach, afterAll } from "vitest";
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
 import { render, screen, act, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route, Link } from "react-router-dom";
@@ -24,6 +26,7 @@ vi.mock("../services/ticketService", () => ({
     changePriority: vi.fn(),
     assignLabels: vi.fn(),
     removeLabel: vi.fn(),
+    assignAdmin: vi.fn(),
   },
   reopenTicket: vi.fn(),
 }));
@@ -45,6 +48,7 @@ vi.mock("../services/userService", () => ({
 
 import { useAuth } from "../context/useAuth.js";
 import { ticketService } from "../services/ticketService";
+import { userService } from "../services/userService";
 import { ticketMessageService } from "../services/ticketMessageService";
 
 const admin = { name: "Admin", email: "admin@test.com", roles: ["ROLE_ADMIN"] };
@@ -360,5 +364,98 @@ describe("DetailTicketPage al guardar etiquetas y prioridad", () => {
     expect(await screen.findByText(ERROR_TEXT)).toBeInTheDocument();
     expect(ticketService.removeLabel).toHaveBeenCalledWith(2, 7);
     expect(screen.queryByText(SUCCESS_TEXT)).not.toBeInTheDocument();
+  });
+});
+
+
+describe("DetailTicketPage al asignar administrador con más de 20 admins", () => {
+  const BASE = "http://localhost:8080";
+  const ALL = Array.from({ length: 45 }, (_, i) => ({ id: i + 1, name: `Admin ${i + 1}` }));
+  const server = setupServer();
+
+  const servePages = () =>
+    server.use(
+      http.get(`${BASE}/api/users/admins`, ({ request }) => {
+        const url = new URL(request.url);
+        const p = Number(url.searchParams.get("page") ?? 0);
+        const size = Number(url.searchParams.get("size") ?? 20);
+        const totalPages = Math.ceil(ALL.length / size);
+        return HttpResponse.json({
+          content: ALL.slice(p * size, (p + 1) * size),
+          totalPages,
+          totalElements: ALL.length,
+          last: p >= totalPages - 1,
+        });
+      })
+    );
+
+  beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+  afterAll(() => server.close());
+  afterEach(() => {
+    server.resetHandlers();
+    userService.getAllAdmins.mockImplementation(() => Promise.resolve([]));
+  });
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    const actual = await vi.importActual("../services/userService");
+    userService.getAllAdmins.mockImplementation(() => actual.getAllAdmins());
+    useAuth.mockReturnValue({ user: admin });
+    ticketService.getTicketById.mockImplementation((id) =>
+      Promise.resolve({ ...TICKETS[id], assignedToName: "Admin 33" })
+    );
+    ticketMessageService.getMessagesByTicketId.mockImplementation((id) =>
+      Promise.resolve(MESSAGES[id])
+    );
+    ticketService.assignAdmin.mockResolvedValue({});
+    servePages();
+  });
+
+  it("lista y permite elegir un admin posterior al 20, y preselecciona al asignado", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const select = await screen.findByRole("combobox");
+    await waitFor(() => expect(select).toHaveTextContent("Admin 33"));
+
+    await user.click(select);
+    expect(screen.getAllByRole("option")).toHaveLength(45);
+    expect(screen.getByRole("option", { name: "Admin 21" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("option", { name: "Admin 45" }));
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(ticketService.assignAdmin).toHaveBeenCalledWith(1, 45));
+  });
+
+  it("si falla una página muestra el error y deshabilita el select sin lista parcial", async () => {
+    server.use(
+      http.get(`${BASE}/api/users/admins`, ({ request }) => {
+        const p = Number(new URL(request.url).searchParams.get("page") ?? 0);
+        if (p >= 1) return HttpResponse.json({ mensaje: "boom" }, { status: 500 });
+        return HttpResponse.json({
+          content: ALL.slice(0, 20),
+          totalPages: 3,
+          totalElements: 45,
+          last: false,
+        });
+      })
+    );
+    renderPage();
+    expect(await screen.findByText("No se han podido cargar los administradores.")).toBeInTheDocument();
+    expect(screen.getByRole("combobox")).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("sin admins el select no tiene opciones y Guardar está deshabilitado", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get(`${BASE}/api/users/admins`, () =>
+        HttpResponse.json({ content: [], totalPages: 0, totalElements: 0, last: true })
+      )
+    );
+    renderPage();
+    const select = await screen.findByRole("combobox");
+    await user.click(select);
+    expect(screen.queryAllByRole("option")).toHaveLength(0);
+    await user.keyboard("{Escape}");
+    expect(await screen.findByRole("button", { name: "Guardar" })).toBeDisabled();
   });
 });
