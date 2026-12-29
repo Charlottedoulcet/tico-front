@@ -88,7 +88,7 @@ describe("PriorityAndLabelsPanel", () => {
         ticketService.removeLabel.mockResolvedValue({});
     });
 
-    it("the dialog Cancelar button closes the dialog and keeps the edits", async () => {
+    it("the dialog cancel button closes the dialog and keeps the edits", async () => {
         const user = userEvent.setup();
         renderPanel();
         const dialog = await editAndOpenDialog(user);
@@ -136,7 +136,7 @@ describe("PriorityAndLabelsPanel", () => {
         await expectEditsKept(user);
     });
 
-    it("Confirmar saves through the services, refreshes and leaves edit mode", async () => {
+    it("confirming saves through the services, refreshes and leaves edit mode", async () => {
         const user = userEvent.setup();
         const { onRefresh } = renderPanel();
         const dialog = await editAndOpenDialog(user);
@@ -149,7 +149,7 @@ describe("PriorityAndLabelsPanel", () => {
         expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
 
-    it("the Cancelar button under the form discards the edits", async () => {
+    it("the cancel button under the form discards the edits", async () => {
         const user = userEvent.setup();
         renderPanel();
         await user.click(screen.getByRole("button", { name: "Cambiar" }));
@@ -160,7 +160,7 @@ describe("PriorityAndLabelsPanel", () => {
         expect(screen.getByText("Bug")).toBeInTheDocument();
     });
 
-    it("on a closed ticket the 'Ticket Cerrado' button and the controls are disabled", async () => {
+    it("on a closed ticket the closed-ticket button and the controls are disabled", async () => {
         const user = userEvent.setup({ pointerEventsCheck: 0 });
         renderPanel({ isClosed: true });
         const button = screen.getByRole("button", { name: "Ticket Cerrado" });
@@ -171,7 +171,7 @@ describe("PriorityAndLabelsPanel", () => {
         expect(screen.queryByRole("combobox", { name: /Añadir etiqueta/ })).not.toBeInTheDocument();
     });
 
-    it("on an open assigned ticket the button reads 'Cambiar' and is enabled", () => {
+    it("on an open assigned ticket the change button is enabled", () => {
         renderPanel();
         expect(screen.getByRole("button", { name: "Cambiar" })).toBeEnabled();
     });
