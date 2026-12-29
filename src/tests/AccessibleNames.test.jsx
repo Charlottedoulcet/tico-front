@@ -143,6 +143,15 @@ describe("PriorityAndLabelsPanel", () => {
     expect(screen.getByRole("radiogroup")).toHaveAccessibleName(/prioridad/i);
     expect(screen.getByRole("radio", { name: /media/i })).toBeInTheDocument();
   });
+
+  it("AC13: si fallan las etiquetas, el select las describe con el error de carga", async () => {
+    labelService.getActiveLabels.mockRejectedValue(new Error("x"));
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(screen.getByRole("button", { name: "Cambiar" }));
+    expect(await screen.findByText(/no se han podido cargar las etiquetas/i)).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: /añadir etiqueta/i })).toHaveAccessibleDescription(/no se han podido cargar las etiquetas/i);
+  });
 });
 
 describe("CreateTicketForm", () => {
@@ -172,6 +181,13 @@ describe("CreateTicketForm", () => {
     expect(title).toHaveAccessibleDescription(/entre 5 y 100/i);
     expect(screen.getByRole("combobox", { name: /etiqueta/i })).toHaveAccessibleDescription(/al menos una etiqueta/i);
     expect(screen.getByRole("combobox", { name: /prioridad/i })).toHaveAccessibleDescription(/seleccionar prioridad/i);
+  });
+
+  it("AC13: si fallan las etiquetas, el select las describe con el error de carga", async () => {
+    labelService.getActiveLabels.mockRejectedValue(new Error("x"));
+    render(wrap(<CreateTicketForm />));
+    expect(await screen.findByText(/no se han podido cargar las etiquetas/i)).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: /etiqueta/i })).toHaveAccessibleDescription(/no se han podido cargar las etiquetas/i);
   });
 });
 
@@ -225,6 +241,13 @@ describe("DeactivateUserModal", () => {
     modal({ id: 1, name: "R", email: "r@x.com", roles: ["ROLE_ADMIN"], openTickets: 2 });
     await userEvent.click(screen.getByRole("button", { name: /reasignar y desactivar/i }));
     expect(screen.getByRole("textbox", { name: /email del administrador/i })).toHaveAccessibleDescription(/introduce el email/i);
+  });
+
+  it("AC13: el error de reasignación describe el campo de email del propietario", async () => {
+    modal({ id: 2, name: "E", email: "e@x.com", roles: ["ROLE_EMPLOYEE"], openTickets: 2 });
+    await userEvent.click(screen.getByRole("checkbox", { name: /reasignar la propiedad/i }));
+    await userEvent.click(screen.getByRole("button", { name: /reasignar y desactivar/i }));
+    expect(screen.getByRole("textbox", { name: /email del nuevo propietario/i })).toHaveAccessibleDescription(/introduce el email/i);
   });
 
   it("AC11: empleado: checkbox y email del propietario con nombre", async () => {
