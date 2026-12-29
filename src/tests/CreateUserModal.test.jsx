@@ -131,6 +131,9 @@ describe("CreateUserModal: errores del servidor", () => {
     expect(nameBox()).not.toHaveAttribute("aria-invalid", "true");
     expect(nameBox()).toHaveAccessibleDescription("");
     expect(emailBox()).toHaveAccessibleDescription("");
+    const roleBox = screen.getByRole("combobox", { name: "Rol" });
+    expect(roleBox).not.toHaveAttribute("aria-invalid", "true");
+    expect(roleBox).toHaveAccessibleDescription("");
   });
 
   it("ignora claves desconocidas de errores y no falla", async () => {
@@ -227,6 +230,9 @@ describe("EditUserModal: sin errores de servidor", () => {
       expect(box).not.toHaveAttribute("aria-invalid", "true");
       expect(box).toHaveAccessibleDescription("");
     }
+    const roleBox = screen.getByRole("combobox", { name: "Rol" });
+    expect(roleBox).not.toHaveAttribute("aria-invalid", "true");
+    expect(roleBox).toHaveAccessibleDescription("");
     expect(document.querySelector(".MuiFormHelperText-root")).toBeNull();
   });
 });
