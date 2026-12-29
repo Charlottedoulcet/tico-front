@@ -33,7 +33,7 @@ const UsersPage = () => {
 
     const handleNeedsReassign = (user, pendingEdits) => {
         setEditModalOpen(false);
-        setUserToDeactivate({ user, pendingEdits });
+        setUserToDeactivate({ user: { ...user, ...pendingEdits }, pendingEdits });
         setDeactivateModalOpen(true);
     };
 

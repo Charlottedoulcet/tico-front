@@ -68,6 +68,8 @@ describe("DeactivateUserModal", () => {
     const user = userEvent.setup();
     const { ui, rerender } = renderModal(ana);
     await user.click(screen.getByRole("checkbox"));
+    await user.click(confirmBtn("Reasignar y desactivar"));
+    expect(screen.getByText(/Introduce el email/)).toBeInTheDocument();
     await user.type(screen.getByRole("textbox"), "jefe@x.com");
     rerender(ui(ana, false));
     rerender(ui(bea, true));
@@ -116,7 +118,7 @@ describe("UsersPage: desactivar usuarios", () => {
     userService.toggleUserActive.mockResolvedValue({});
   });
 
-  const openReassign = async (user) => {
+  const openReassign = async (user, role = "Admin") => {
     render(wrap(<UsersPage />));
     const edit = await screen.findAllByRole("button", { name: "EDITAR" });
     await user.click(edit[0]);
@@ -128,7 +130,7 @@ describe("UsersPage: desactivar usuarios", () => {
     await user.clear(email);
     await user.type(email, "nueva@x.com");
     await user.click(within(dialog).getByRole("combobox", { name: "Rol" }));
-    await user.click(await screen.findByRole("option", { name: "Admin" }));
+    await user.click(await screen.findByRole("option", { name: role }));
     await user.click(within(dialog).getByRole("combobox", { name: "Estado" }));
     await user.click(await screen.findByRole("option", { name: "Inactivo" }));
     await user.click(within(dialog).getByRole("button", { name: "Guardar Cambios" }));
@@ -184,5 +186,36 @@ describe("UsersPage: desactivar usuarios", () => {
     expect(userService.deactivateUser).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(within(screen.getByRole("dialog")).getByRole("textbox")).toHaveValue("jefe@x.com");
+  });
+
+  it("si falla la desactivación tras guardar, la lista se refresca y se informa una sola vez", async () => {
+    const user = userEvent.setup();
+    userService.deactivateUser.mockRejectedValue({ friendlyMessage: "Fallo al desactivar" });
+    await openReassign(user);
+    expect(userService.getAllUsers).toHaveBeenCalledTimes(1);
+    await confirmReassign(user);
+    expect(await screen.findAllByText("Fallo al desactivar")).toHaveLength(1);
+    expect(userService.updateUser).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(userService.getAllUsers).toHaveBeenCalledTimes(2));
+  });
+
+  it("usa el rol pendiente: un empleado pasado a admin debe indicar el email", async () => {
+    const user = userEvent.setup();
+    await openReassign(user, "Admin");
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).queryByRole("checkbox")).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Reasignar y desactivar" }));
+    expect(within(dialog).getAllByText(/Introduce el email/)).toHaveLength(1);
+    expect(userService.deactivateUser).not.toHaveBeenCalled();
+  });
+
+  it("usa el rol pendiente: un admin pasado a empleado puede desactivar sin email", async () => {
+    const user = userEvent.setup();
+    userService.getAllUsers.mockResolvedValue([root]);
+    await openReassign(user, "Empleado");
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("checkbox")).not.toBeChecked();
+    await user.click(within(dialog).getByRole("button", { name: "Desactivar usuario" }));
+    await waitFor(() => expect(userService.deactivateUser).toHaveBeenCalledWith(3, null));
   });
 });

@@ -37,7 +37,13 @@ export const useUsers = () => {
         if (pendingEdits) {
             await userService.updateUser(userId, pendingEdits);
         }
-        await userService.deactivateUser(userId, reassignEmail);
+        try {
+            await userService.deactivateUser(userId, reassignEmail);
+        } catch (err) {
+            // The profile edits were already saved: refresh the list so it is not stale.
+            if (pendingEdits) await fetchUsers({ silent: true });
+            throw err;
+        }
         await fetchUsers();
         notify("Usuario desactivado correctamente");
     };
