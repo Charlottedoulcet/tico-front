@@ -36,7 +36,7 @@ const LabelTable = ({
                     searchPlaceholder="Buscar etiqueta..."
                     totalItems={labels.length}
                 />
-                <DataTable data={processedData} itemsPerPage={5}
+                <DataTable data={processedData} itemsPerPage={5} resetKey={searchQuery}
                 mobileRenderer={(l) => (
                     <LabelCardMobile
                         key={l.id}

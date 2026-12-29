@@ -1,10 +1,14 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 
 export const useLabelForm = ({ mode = "create", onSuccess, onError }) => {
     const [name, setName] = useState("");
     const [color, setColor] = useState("#f28a2e");
     const [error, setError] = useState("");
     const [isSuccess, setIsSuccess] = useState(false);
+
+    const closeTimerRef = useRef(null);
+
+    useEffect(() => () => clearTimeout(closeTimerRef.current), []);
 
     const reset = useCallback(() => {
         setName("");
@@ -24,7 +28,7 @@ export const useLabelForm = ({ mode = "create", onSuccess, onError }) => {
             if (mode === "create") {
                 await onSuccess({ name: name.trim(), color });
                 setIsSuccess(true);
-                setTimeout(onClose, 1500);
+                closeTimerRef.current = setTimeout(onClose, 1500);
             } else {
                 await onSuccess(labelRef, name.trim(), color);
                 onClose();

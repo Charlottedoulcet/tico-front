@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, act, waitFor, renderHook } from "@testing-library/react";
+import { render, screen, act, waitFor, renderHook, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route, Link } from "react-router-dom";
 import { SnackbarProvider } from "notistack";
@@ -427,7 +427,8 @@ describe("LabelsPage: crear etiqueta", () => {
     expect(await screen.findByText(SUCCESS)).toBeInTheDocument();
     await waitFor(() => expect(labelService.getAllLabels).toHaveBeenCalledTimes(2));
 
-    expect(screen.getByRole("button", { name: "page 2" })).toHaveAttribute("aria-current", "page");
+    // The open dialog hides the page from the accessibility tree.
+    expect(screen.getByRole("button", { name: "page 2", hidden: true })).toHaveAttribute("aria-current", "page");
   });
 
   it("cambiar la búsqueda vuelve a la página 1", async () => {
@@ -465,7 +466,8 @@ describe("LabelsPage: crear etiqueta", () => {
 
     await openAndSave(user);
     expect(await screen.findByText(SUCCESS)).toBeInTheDocument();
-    await user.keyboard("{Escape}");
+    // jsdom does not return focus to the dialog after the buttons unmount, so send the key to the dialog.
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
