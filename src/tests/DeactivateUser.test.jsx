@@ -192,33 +192,15 @@ describe("UsersPage: desactivar usuarios", () => {
     const user = userEvent.setup();
     userService.deactivateUser.mockRejectedValue({ friendlyMessage: "Fallo al desactivar" });
     await openReassign(user);
-    expect(userService.getAllUsers).toHaveBeenCalledTimes(1);
-    userService.getAllUsers.mockResolvedValue([
-      { ...ana, name: "Ana Nueva", email: "nueva@x.com", roles: ["ROLE_ADMIN"] }, bea,
-    ]);
     await confirmReassign(user);
     expect(await screen.findAllByText("Fallo al desactivar")).toHaveLength(1);
     expect(userService.updateUser).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(userService.getAllUsers).toHaveBeenCalledTimes(2));
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancelar" }));
     expect((await screen.findAllByText("Ana Nueva")).length).toBeGreaterThan(0);
     expect(screen.getAllByText("nueva@x.com").length).toBeGreaterThan(0);
     expect(screen.queryByText("ana@x.com")).not.toBeInTheDocument();
     expect(screen.getAllByText("Admin").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Fallo al desactivar")).toHaveLength(1);
-  });
-
-  it("si además falla el refresco de la lista, solo se informa del fallo de desactivación", async () => {
-    const user = userEvent.setup();
-    userService.deactivateUser.mockRejectedValue({ friendlyMessage: "Fallo al desactivar" });
-    await openReassign(user);
-    userService.getAllUsers.mockRejectedValue({ friendlyMessage: "Fallo al refrescar" });
-    await confirmReassign(user);
-    expect(await screen.findAllByText("Fallo al desactivar")).toHaveLength(1);
-    await waitFor(() => expect(userService.getAllUsers).toHaveBeenCalledTimes(2));
-    expect(screen.queryByText("Fallo al refrescar")).not.toBeInTheDocument();
-    expect(screen.getAllByText("Fallo al desactivar")).toHaveLength(1);
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
   it("usa el rol pendiente: un empleado pasado a admin debe indicar el email", async () => {

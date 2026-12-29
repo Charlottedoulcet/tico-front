@@ -16,7 +16,7 @@ export const useUsers = () => {
 
     const fetchFn = useCallback((page, size) => userService.getAllUsers(page, size), []);
 
-    const { data: users, loading, isSyncing, error, refetch: fetchUsers } = useProgressiveFetch(fetchFn);
+    const { data: users, loading, isSyncing, error, refetch: fetchUsers, setData: setUsers } = useProgressiveFetch(fetchFn);
 
     const createUser = async (formData) => {
         await userService.createUser(formData);
@@ -36,15 +36,10 @@ export const useUsers = () => {
     const deactivateUser = async (userId, reassignEmail, pendingEdits) => {
         if (pendingEdits) {
             await userService.updateUser(userId, pendingEdits);
+            // The edits are saved: reflect them in the list even if the deactivation fails.
+            setUsers(prev => prev.map(u => (u.id === userId ? { ...u, ...pendingEdits } : u)));
         }
-        try {
-            await userService.deactivateUser(userId, reassignEmail);
-        } catch (err) {
-            // The profile edits were already saved: refresh the list so it is not stale.
-            // Quiet: if this refresh fails too, only the deactivation error is reported.
-            if (pendingEdits) await fetchUsers({ silent: true, quiet: true });
-            throw err;
-        }
+        await userService.deactivateUser(userId, reassignEmail);
         await fetchUsers();
         notify("Usuario desactivado correctamente");
     };
