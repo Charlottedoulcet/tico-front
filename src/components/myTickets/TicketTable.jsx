@@ -11,7 +11,7 @@ import LatestDateInfo from "./LatestDateInfo";
 import TicketCardMobile from "./TicketCardMobile";
 import { STATUS_CONFIG, PRIORITY_CONFIG } from "../../utils/enums";
 
- const TicketTable = ({ title, tickets, totalElements, page, onPageChange, loadFailed = false, onRetry, searchQuery = "", onSearchChange, sortOption = "recent", onSortChange, showFilter = false, variant = "default" }) => {
+ const TicketTable = ({ title, tickets, totalElements, page, onPageChange, pending = false, loadFailed = false, onRetry, searchQuery = "", onSearchChange, sortOption = "recent", onSortChange, showFilter = false, variant = "default" }) => {
     const location = useLocation();
 
 return (
@@ -63,6 +63,7 @@ return (
                 data={tickets}
                 itemsPerPage={5}
                 page={page}
+                loading={pending}
                 totalElements={totalElements}
                 onPageChange={onPageChange}
                 mobileRenderer={(ticket) => (

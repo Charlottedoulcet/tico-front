@@ -354,6 +354,32 @@ describe("MyTickets: respuestas antiguas", () => {
     expect(rowTitles(activeSection())).toEqual(["Ticket 1", "Ticket 2", "Ticket 3", "Ticket 4", "Ticket 5"]);
   });
 
+  it.each(["Go to page 2", "búsqueda"])("mientras carga (%s) no muestra las filas de la consulta anterior", async (action) => {
+    const user = userEvent.setup();
+    const slow = deferred();
+    renderPage("/");
+    await screen.findAllByText("Ticket 1");
+    const fast = serve();
+    ticketService.getMyTickets.mockImplementation((params) =>
+      params.status === ACTIVE && (params.page === 1 || params.search) ? slow.promise : fast(params)
+    );
+
+    if (action === "búsqueda") {
+      await user.type(within(activeSection()).getByPlaceholderText("Buscar ID o título..."), "zzz");
+    } else {
+      await user.click(within(activeSection()).getByRole("button", { name: action }));
+    }
+
+    await waitFor(() => expect(within(activeSection()).getByRole("progressbar")).toBeInTheDocument());
+    expect(within(activeSection()).queryByText("Ticket 1")).not.toBeInTheDocument();
+    // The toolbar stays mounted, so the search field keeps its value and focus.
+    expect(within(activeSection()).getByPlaceholderText("Buscar ID o título...")).toBeInTheDocument();
+
+    await act(async () => slow.resolve({ content: [makeTicket(99, "Respuesta nueva")], totalElements: 23 }));
+    expect(within(activeSection()).getAllByText("Respuesta nueva").length).toBeGreaterThan(0);
+    expect(within(activeSection()).queryByRole("progressbar")).not.toBeInTheDocument();
+  });
+
   it("una respuesta lenta de otra página no pisa la página actual", async () => {
     const user = userEvent.setup();
     const slow = deferred();

@@ -54,7 +54,7 @@ const useTicketTable = (listTickets, status) => {
     }),
     [listTickets, pageIndex, status, sortOption, search]
   );
-  const { result, loading, error, failed, refetch } = useServerFetch(fetchPage);
+  const { result, pending, loading, error, failed, refetch } = useServerFetch(fetchPage);
 
   return {
     loading,
@@ -63,6 +63,7 @@ const useTicketTable = (listTickets, status) => {
     total: result?.totalElements ?? 0,
     tableProps: {
       tickets: result?.content ?? [],
+      pending,
       totalElements: result?.totalElements ?? 0,
       page: pageIndex + 1,
       loadFailed: failed,

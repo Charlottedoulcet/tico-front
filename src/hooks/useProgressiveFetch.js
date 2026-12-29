@@ -84,10 +84,12 @@ export const useProgressiveFetch = (fetchFn, pageSize = 20) => {
 };
 
 // Loads one server page (or any single async result). Only the latest run may publish its outcome.
-// A previous result stays visible while a newer request loads. If a request fails, `failed` stays true
+// A previous result is kept while a newer request loads (`pending` is then true). If a request fails, `failed` stays true
 // until a request succeeds, so callers show the error (also while a retry is pending) instead of an old result.
 export const useServerFetch = (fetchFn) => {
     const [result, setResult] = useState(null);
+    // The request that produced `result`.
+    const [resultOf, setResultOf] = useState(null);
     const [failed, setFailed] = useState(false);
     const { enqueueSnackbar } = useSnackbar();
     const runIdRef = useRef(0);
@@ -97,6 +99,7 @@ export const useServerFetch = (fetchFn) => {
             const res = await fetchFn();
             if (runIdRef.current !== runId) return;
             setResult(res);
+            setResultOf(() => fetchFn);
             setFailed(false);
         } catch (err) {
             if (runIdRef.current !== runId) return;
@@ -111,5 +114,7 @@ export const useServerFetch = (fetchFn) => {
         run();
         return cancelRun;
     }, [run, cancelRun]);
-    return { result, loading: result === null && !failed, error: result === null && failed, failed, refetch: run };
+    // True while `result` still belongs to an earlier request (other page, search or sort).
+    const pending = resultOf !== fetchFn && !failed;
+    return { result, pending, loading: result === null && !failed, error: result === null && failed, failed, refetch: run };
 };
