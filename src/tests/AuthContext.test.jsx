@@ -25,8 +25,8 @@ const TestComponent = () => {
             <span data-testid="hasAdmin">{String(hasRole("ADMIN"))}</span>
             <span data-testid="hasEmployee">{String(hasRole("EMPLOYEE"))}</span>
             <button onClick={() => login({
-                headers: { authorization: "Bearer token123" },
-                data: { userId: 1, name: "Ana", email: "ana@test.com", roles: ["ROLE_ADMIN"] }
+                token: "token123",
+                user: { id: 1, name: "Ana", email: "ana@test.com", roles: ["ROLE_ADMIN"] }
             })}>login</button>
             <button onClick={logout}>logout</button>
         </div>

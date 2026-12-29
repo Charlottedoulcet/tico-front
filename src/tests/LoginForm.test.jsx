@@ -68,8 +68,8 @@ describe("LoginForm", () => {
 
   it("llama a authService.login con las credenciales correctas", async () => {
     authService.login.mockResolvedValueOnce({
-      headers: { authorization: "Bearer token123" },
-      data: { userId: 1, name: "Admin", email: "admin@test.com", roles: ["ROLE_ADMIN"] },
+      token: "token123",
+      user: { id: 1, name: "Admin", email: "admin@test.com", roles: ["ROLE_ADMIN"] },
     });
     renderLoginForm();
     await userEvent.type(screen.getByPlaceholderText("tu.nombre@cohispania.com"), "admin@test.com");
@@ -85,8 +85,8 @@ describe("LoginForm", () => {
 
   it("redirige a /all-tickets si el usuario es ADMIN", async () => {
     authService.login.mockResolvedValueOnce({
-      headers: { authorization: "Bearer token123" },
-      data: { userId: 1, name: "Admin", email: "admin@test.com", roles: ["ROLE_ADMIN"] },
+      token: "token123",
+      user: { id: 1, name: "Admin", email: "admin@test.com", roles: ["ROLE_ADMIN"] },
     });
     renderLoginForm();
     await userEvent.type(screen.getByPlaceholderText("tu.nombre@cohispania.com"), "admin@test.com");
@@ -99,8 +99,8 @@ describe("LoginForm", () => {
 
   it("redirige a /my-tickets si el usuario es EMPLOYEE", async () => {
     authService.login.mockResolvedValueOnce({
-      headers: { authorization: "Bearer token123" },
-      data: { userId: 2, name: "Empleado", email: "emp@test.com", roles: ["ROLE_EMPLOYEE"] },
+      token: "token123",
+      user: { id: 2, name: "Empleado", email: "emp@test.com", roles: ["ROLE_EMPLOYEE"] },
     });
     renderLoginForm();
     await userEvent.type(screen.getByPlaceholderText("tu.nombre@cohispania.com"), "emp@test.com");
@@ -135,8 +135,8 @@ describe("LoginForm", () => {
 
   it("llama a login del AuthContext con la respuesta del servidor", async () => {
     const mockResponse = {
-      headers: { authorization: "Bearer token123" },
-      data: { userId: 1, name: "Admin", email: "admin@test.com", roles: ["ROLE_ADMIN"] },
+      token: "token123",
+      user: { id: 1, name: "Admin", email: "admin@test.com", roles: ["ROLE_ADMIN"] },
     };
     authService.login.mockResolvedValueOnce(mockResponse);
     renderLoginForm();
