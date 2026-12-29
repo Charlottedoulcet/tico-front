@@ -7,6 +7,7 @@ import EditUserModal from "../components/users/EditUserModal";
 import DeactivateUserModal from "../components/users/DeactivateUserModal";
 import { useUsers } from "../hooks/useUsers";
 import LoadingScreen from "../components/common/LoadingScreen";
+import LoadError from "../components/common/LoadError";
 
 const UsersPage = () => {
     const {
@@ -14,6 +15,8 @@ const UsersPage = () => {
         inactiveUsers,
         loading,
         isSyncing,
+        error,
+        retry,
         createUser,
         updateAndToggleUser,
         deactivateUser,
@@ -42,6 +45,14 @@ const UsersPage = () => {
              throw err;
         }
     };
+
+    if (error && !loading) {
+        return (
+            <Box sx={{ p: 3 }}>
+                <LoadError onRetry={retry} />
+            </Box>
+        );
+    }
 
     return (
         <Box sx={{ p: 3 }}>

@@ -7,6 +7,7 @@ import TicketTable from "../components/myTickets/TicketTable";
 import StatCards from "../components/myTickets/StatCards";
 import { TICKET_STATUS } from "../utils/enums";
 import LoadingScreen from "../components/common/LoadingScreen";
+import LoadError from "../components/common/LoadError";
 import { useProgressiveFetch } from "../hooks/useProgressiveFetch";
 
 const MyTicketsContent = ({ viewType = "default" }) => {
@@ -17,7 +18,7 @@ const MyTicketsContent = ({ viewType = "default" }) => {
       if (viewType === "all") return ticketService.getAllTickets(page, size);
       return ticketService.getMyTickets(page, size);
   }, [viewType]); 
-  const { data: tickets, loading, isSyncing } = useProgressiveFetch(fetchFn);
+  const { data: tickets, loading, isSyncing, error, refetch } = useProgressiveFetch(fetchFn);
 
   const activeTickets = tickets.filter(t =>
     t.status === TICKET_STATUS.OPEN || t.status === TICKET_STATUS.IN_PROGRESS
@@ -52,6 +53,8 @@ const MyTicketsContent = ({ viewType = "default" }) => {
     <Box>
       {loading ? (
          <LoadingScreen />
+      ) : error ? (
+         <LoadError onRetry={refetch} />
       ) : (
         <>
           <PageHeader 

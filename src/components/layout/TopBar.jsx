@@ -7,15 +7,17 @@ import { formatTime } from "../../utils/formatTime";
 import BreadcrumbItem from "../common/BreadcrumbItem";
 import { useInfiniteScroll } from "../../hooks/useInfiniteScroll";
 import InfiniteScrollFooter from "../common/InfiniteScrollFooter";
+import LoadError from "../common/LoadError";
 
 const TopBar = ({ breadcrumbs = [] }) => {
   const [anchorEl, setAnchorEl] = useState(null);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false); 
   const [hasMore, setHasMore] = useState(true);
-  const { page, handleScroll, scrollRef, canScroll, isAtBottom } = useInfiniteScroll(loading, hasMore, notifications);
+  const { page, handleScroll, scrollRef, canScroll, isAtBottom } = useInfiniteScroll(loading, hasMore && !loadError, notifications);
 
   const navigate = useNavigate();
   const open = Boolean(anchorEl);
@@ -51,6 +53,7 @@ const TopBar = ({ breadcrumbs = [] }) => {
   const fetchNotificationsPagination = useCallback(async (currentPage, signal) => {
     if (loadingRef.current || !hasMoreRef.current) return;
     setLoading(true);
+    setLoadError(false);
     try {
       const data = await notificationService.getPaginatedNotifications(currentPage, 10, signal);
       setUnreadCount(data?.totalUnread ?? 0);
@@ -63,7 +66,7 @@ const TopBar = ({ breadcrumbs = [] }) => {
       setHasMore(items.length === 10);
     } catch (error) {
       if (error.name === 'CanceledError') return;
-      setError("Error al cargar notificaciones");
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -168,16 +171,19 @@ const TopBar = ({ breadcrumbs = [] }) => {
                 </Box>
               </MenuItem>
             ))
-          ) : (
+          ) : !loadError && (
              <Box sx={{ p: 3, textAlign: 'center' }}>
                 <Typography variant="body2" sx={{ color: 'text.subtle' }}>
                    No hay notificaciones sin leer
                 </Typography>
              </Box>
           )}
-          <InfiniteScrollFooter 
-              loading={loading} 
-              hasMore={hasMore} 
+          {loadError && (
+            <LoadError minHeight="120px" onRetry={() => fetchNotificationsPagination(page)} />
+          )}
+          <InfiniteScrollFooter
+              loading={loading}
+              hasMore={hasMore}
               isEmpty={notifications.length === 0} 
               scrollText="↓ Cargar más notificaciones" 
               endText="— Estás al día —" 

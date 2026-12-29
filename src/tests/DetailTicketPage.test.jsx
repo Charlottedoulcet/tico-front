@@ -181,7 +181,7 @@ describe("DetailTicketPage al cambiar de ticket", () => {
 
     ticketService.getTicketById.mockImplementation((id) =>
       id === "2"
-        ? Promise.reject({ friendlyMessage: "No se pudo cargar B" })
+        ? Promise.reject({ response: { status: 404 }, friendlyMessage: "No se pudo cargar B" })
         : Promise.resolve(TICKETS[id])
     );
     await goToB();

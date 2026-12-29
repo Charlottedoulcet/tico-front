@@ -13,6 +13,7 @@ export default function CreateTicketForm() {
 
   const [form, setForm] = useState({ title: "", description: "", priority: "", labelIds: [] });
   const [labels, setLabels] = useState([]);
+  const [labelsError, setLabelsError] = useState(false);
   const [errors, setErrors] = useState({});
   const { enqueueSnackbar } = useSnackbar();
 
@@ -23,7 +24,10 @@ export default function CreateTicketForm() {
           if (!controller.signal.aborted) setLabels(data);
         })
         .catch(() => {
-          if (!controller.signal.aborted) setLabels([]);
+          if (!controller.signal.aborted) {
+            setLabels([]);
+            setLabelsError(true);
+          }
         });
       return () => controller.abort();
     }, []);
@@ -151,7 +155,8 @@ export default function CreateTicketForm() {
             renderValue={(selected) => (
               selected.length === 0 ? "Selecciona etiquetas..." : ""
             )}
-            error={!!errors.labelIds}
+            error={!!errors.labelIds || labelsError}
+            disabled={labelsError}
           >
             <MenuItem value="" disabled>Selecciona una etiqueta...</MenuItem>
             {labels.map((label) => (
@@ -164,6 +169,11 @@ export default function CreateTicketForm() {
             ))}
           </Select>
 
+          {labelsError && (
+            <Box sx={{ fontSize: "11px", color: "error.main", mt: "4px" }}>
+              No se han podido cargar las etiquetas.
+            </Box>
+          )}
           {errors.labelIds && (
             <Box sx={{ fontSize: "11px", color: "error.main", mt: "4px" }}>
               {errors.labelIds}

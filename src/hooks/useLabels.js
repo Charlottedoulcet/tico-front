@@ -17,7 +17,7 @@ export const useLabels = () => {
 
     const fetchFn = useCallback((page, size) => labelService.getAllLabels(page, size), []);
 
-    const { data: labels, loading, isSyncing, refetch: fetchLabels } = useProgressiveFetch(fetchFn);
+    const { data: labels, loading, isSyncing, error, refetch: fetchLabels } = useProgressiveFetch(fetchFn);
 
     const createLabel = async ({ name, color }) => {
         await labelService.createLabel({ name, color, active: true });
@@ -53,6 +53,8 @@ export const useLabels = () => {
     return {
         loading,
         isSyncing,
+        error,
+        retry: fetchLabels,
         activeLabels,
         inactiveLabels,
         createLabel,

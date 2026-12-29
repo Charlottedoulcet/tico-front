@@ -9,6 +9,7 @@ export const useTicketAttributes = ({ ticket, onRefresh }) => {
         labels: ticket?.labels || [],
     });
     const [availableLabels, setAvailableLabels] = useState([]);
+    const [labelsError, setLabelsError] = useState(false);
     const [isUpdating, setIsUpdating] = useState(false);
     const { enqueueSnackbar } = useSnackbar();
 
@@ -19,7 +20,9 @@ export const useTicketAttributes = ({ ticket, onRefresh }) => {
                 if (!controller.signal.aborted)
                     setAvailableLabels(data);
             })
-            .catch(() => {});
+            .catch(() => {
+                if (!controller.signal.aborted) setLabelsError(true);
+            });
         return () => controller.abort();
     }, []);
 
@@ -108,5 +111,5 @@ export const useTicketAttributes = ({ ticket, onRefresh }) => {
         }
     };
 
-    return { formData, setFormData, availableLabels, isUpdating, addLabel, removeLabel, confirmUpdate, resetForm };
+    return { formData, setFormData, availableLabels, labelsError, isUpdating, addLabel, removeLabel, confirmUpdate, resetForm };
 };

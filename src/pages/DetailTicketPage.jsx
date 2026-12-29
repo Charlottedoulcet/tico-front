@@ -13,11 +13,13 @@ import LabelChip from "../components/common/LabelChip";
 import { STATUS_CONFIG, USER_ROLES, PRIORITY_CONFIG } from "../utils/enums";
 import { useSnackbar } from "notistack";
 import LoadingScreen from "../components/common/LoadingScreen";
+import LoadError from "../components/common/LoadError";
 
 const DetailTicketContent = ({ id }) => {
   const { user } = useAuth();
   const [ticket, setTicket] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const { enqueueSnackbar } = useSnackbar();
 
@@ -26,10 +28,12 @@ const DetailTicketContent = ({ id }) => {
   const fetchTicket = useCallback(async () => {
     try {
       setLoading(true);
+      setError(null);
       const data = await ticketService.getTicketById(id);
       setTicket(data);
       return true;
     } catch (err) {
+      setError(err);
       enqueueSnackbar(err.friendlyMessage || "Error al cargar el ticket", { variant: "error" });
       return false;
     } finally {
@@ -52,7 +56,9 @@ const DetailTicketContent = ({ id }) => {
     <Box sx={{ display: "flex", bgcolor: "background.default",  minHeight: "100vh", width: "100%" }}>
       {loading && !ticket ? (
         <LoadingScreen /> 
-      ) : !ticket ? (
+      ) : error && error.response?.status !== 404 ? (
+        <Box sx={{ width: "100%" }}><LoadError onRetry={fetchTicket} /></Box>
+      ) : !ticket || error ? (
         <Box sx={{ p: 5, textAlign: "center", width: "100%" }}><Typography variant="h6">Ticket no encontrado</Typography></Box>
       ) : (
         <Box sx={{ flexGrow: 1, p: { xs: 2, md: 5 }, display: "flex", flexDirection: "column", width: "100%" }}>

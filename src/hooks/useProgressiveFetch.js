@@ -4,6 +4,7 @@ export const useProgressiveFetch = (fetchFn, pageSize = 20) => {
     const [data, setData] = useState([]);
     const [loading, setLoading] = useState(true);
     const [isSyncing, setIsSyncing] = useState(false);
+    const [error, setError] = useState(false);
     const { enqueueSnackbar } = useSnackbar();
     // Incremented by every new run and on cleanup; a run is stale once it no longer matches.
     const runIdRef = useRef(0);
@@ -15,6 +16,7 @@ export const useProgressiveFetch = (fetchFn, pageSize = 20) => {
         let accumulatedData = [];
         setLoading(true);
         setIsSyncing(true);
+        setError(false);
         setData([]); 
         try {
             while (hasMore) {
@@ -37,6 +39,8 @@ export const useProgressiveFetch = (fetchFn, pageSize = 20) => {
             }
         } catch (err) {
             if (isStale()) return;
+            setData([]);
+            setError(true);
             enqueueSnackbar(err.friendlyMessage || "Error al sincronizar datos en segundo plano", { variant: "error" });
             hasMore = false;
         } finally {
@@ -56,5 +60,5 @@ export const useProgressiveFetch = (fetchFn, pageSize = 20) => {
         fetchAllData();
         return cancelRun;
     }, [fetchAllData, cancelRun]);
-    return { data, loading, isSyncing, refetch: fetchAllData };
+    return { data, loading, isSyncing, error, refetch: fetchAllData };
 };
