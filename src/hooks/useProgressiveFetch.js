@@ -84,12 +84,11 @@ export const useProgressiveFetch = (fetchFn, pageSize = 20) => {
 };
 
 // Loads one server page (or any single async result). Only the latest run may publish its outcome.
-// A previous result stays visible while a newer request loads. If that request fails, `failed` is true
-// until the request changes or is retried, so callers can show an error instead of the old result.
+// A previous result stays visible while a newer request loads. If a request fails, `failed` stays true
+// until a request succeeds, so callers show the error (also while a retry is pending) instead of an old result.
 export const useServerFetch = (fetchFn) => {
     const [result, setResult] = useState(null);
-    // Remembers which request failed, so the flag clears by itself when the request changes.
-    const [failure, setFailure] = useState(null);
+    const [failed, setFailed] = useState(false);
     const { enqueueSnackbar } = useSnackbar();
     const runIdRef = useRef(0);
     const run = useCallback(async () => {
@@ -98,10 +97,10 @@ export const useServerFetch = (fetchFn) => {
             const res = await fetchFn();
             if (runIdRef.current !== runId) return;
             setResult(res);
-            setFailure(null);
+            setFailed(false);
         } catch (err) {
             if (runIdRef.current !== runId) return;
-            setFailure({ fetchFn });
+            setFailed(true);
             enqueueSnackbar(err.friendlyMessage || "Error al cargar los datos", { variant: "error" });
         }
     }, [fetchFn, enqueueSnackbar]);
@@ -112,10 +111,5 @@ export const useServerFetch = (fetchFn) => {
         run();
         return cancelRun;
     }, [run, cancelRun]);
-    const refetch = useCallback(() => {
-        setFailure(null);
-        return run();
-    }, [run]);
-    const failed = failure?.fetchFn === fetchFn;
-    return { result, loading: result === null && !failed, error: result === null && failed, failed, refetch };
+    return { result, loading: result === null && !failed, error: result === null && failed, failed, refetch: run };
 };

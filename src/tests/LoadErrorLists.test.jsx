@@ -227,6 +227,36 @@ describe("MyTickets: error de carga", () => {
     expect(within(activeTable()).getByRole("button", { name: "page 2" })).toHaveAttribute("aria-current", "page");
   });
 
+  it("mientras se reintenta una página fallida la tabla sigue mostrando el error y no la página anterior", async () => {
+    const user = userEvent.setup();
+    const ok = serve(ROWS);
+    const retry = deferred();
+    let failPage = true;
+    ticketService.getMyTickets.mockImplementation((params) => {
+      if (params.page === 1 && params.status === ACTIVE) {
+        return failPage ? Promise.reject({ friendlyMessage: "Fallo página" }) : retry.promise;
+      }
+      return ok(params);
+    });
+    render(wrap(<MyTickets />));
+    await screen.findAllByText("Ticket 1");
+    const activeTable = () => screen.getByRole("region", { name: "Tabla de Tickets activos" });
+
+    await user.click(within(activeTable()).getByRole("button", { name: "Go to page 2" }));
+    const retryButton = await within(activeTable()).findByRole("button", { name: "Reintentar" });
+    failPage = false;
+    await user.click(retryButton);
+
+    await waitFor(() => expect(tableReqs("getMyTickets", ACTIVE).filter((p) => p.page === 1)).toHaveLength(2));
+    expect(within(activeTable()).queryByText("Ticket 1")).not.toBeInTheDocument();
+    expect(within(activeTable()).getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
+
+    await act(async () => retry.resolve(await ok({ page: 1, size: 5, status: ACTIVE })));
+
+    expect((await within(activeTable()).findAllByText("Ticket 6"))[0]).toBeInTheDocument();
+    expect(within(activeTable()).queryByRole("button", { name: "Reintentar" })).not.toBeInTheDocument();
+  });
+
   it("un fallo de la lista anterior no muestra error en la lista nueva", async () => {
     const user = userEvent.setup();
     const assigned = deferred();
