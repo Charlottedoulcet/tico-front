@@ -32,6 +32,7 @@ export default function ForgotPasswordModal({ open, onClose, onSuccess }) {
       } else {
       setError(err.friendlyMessage || "Error al conectar con el servidor. Inténtalo de nuevo.");
       }
+    } finally {
       setLoading(false);
     }
   };
