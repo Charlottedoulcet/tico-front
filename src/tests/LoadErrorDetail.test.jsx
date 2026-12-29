@@ -247,6 +247,22 @@ describe("DetailTicketPage: errores de carga", () => {
     expect(screen.queryByRole("heading", { name: "Ticket A" })).not.toBeInTheDocument();
   });
 
+  it("si un refresco del ticket ya cargado devuelve 404 muestra 'Ticket no encontrado' sin reintentar", async () => {
+    const user = userEvent.setup();
+    ticketService.getTicketById.mockResolvedValueOnce(ticket);
+    ticketService.getTicketById.mockRejectedValueOnce({ response: { status: 404 }, friendlyMessage: "No existe" });
+    ticketService.changePriority.mockResolvedValue({});
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Cambiar" }));
+    await user.click(screen.getByRole("radio", { name: /Alta/ }));
+    await user.click(screen.getByRole("button", { name: "Guardar Cambios" }));
+    await user.click(await screen.findByRole("button", { name: "Confirmar" }));
+
+    expect(await screen.findByText("Ticket no encontrado")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Ticket A" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reintentar" })).not.toBeInTheDocument();
+  });
+
   it("si fallan las etiquetas el desplegable de añadir etiqueta avisa y está deshabilitado", async () => {
     const user = userEvent.setup();
     labelService.getActiveLabels.mockRejectedValue({ friendlyMessage: "Fallo etiquetas" });
