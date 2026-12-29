@@ -20,28 +20,28 @@ export const getAllTickets = async (page = 0, size = 50) => {
   return res.data.content;
 };
 
-export const closeTicket = async (ticketId, closingMessage = "") => {
-  const res = await api.patch(`/api/tickets/${ticketId}/close`, { closingMessage });
+export const closeTicket = async (ticketId, closingMessage = "", version) => {
+  const res = await api.patch(`/api/tickets/${ticketId}/close`, { closingMessage, version });
   return res.data;
 };
 
-export const reopenTicket = async (ticketId) => {
-  const res = await api.patch(`/api/tickets/${ticketId}/reopen`);
+export const reopenTicket = async (ticketId, version) => {
+  const res = await api.patch(`/api/tickets/${ticketId}/reopen`, null, { params: { version } });
   return res.data;
 };
 
-export const changePriority = async (ticketId, priority) => {
-  const res = await api.patch(`/api/tickets/${ticketId}/priority`, { priority });
+export const changePriority = async (ticketId, priority, version) => {
+  const res = await api.patch(`/api/tickets/${ticketId}/priority`, { priority, version });
   return res.data;
 };
 
-export const assignAdmin = async (ticketId, adminId) => {
-  const res = await api.patch(`/api/tickets/${ticketId}/assign-admin`, { adminId });
+export const assignAdmin = async (ticketId, adminId, version) => {
+  const res = await api.patch(`/api/tickets/${ticketId}/assign-admin`, { adminId, version });
   return res.data;
 };
 
-export const removeLabel = async (ticketId, labelId) => {
-  const res = await api.delete(`/api/tickets/${ticketId}/labels/${labelId}`);
+export const removeLabel = async (ticketId, labelId, version) => {
+  const res = await api.delete(`/api/tickets/${ticketId}/labels/${labelId}`, { params: { version } });
   return res.data;
 };
 
@@ -50,11 +50,15 @@ export const getTicketById = async (ticketId) => {
   return response.data;
 };
 
-export const assignLabels = async (ticketId, labelIds) => {
-  const responses = await Promise.all(
-    labelIds.map(id => api.post(`/api/tickets/${ticketId}/labels/${id}`))
-  );
-  return responses.map(res => res.data);
+export const assignLabels = async (ticketId, labelIds, version) => {
+  const responses = [];
+  let currentVersion = version;
+  for (const id of labelIds) {
+    const res = await api.post(`/api/tickets/${ticketId}/labels/${id}`, null, { params: { version: currentVersion } });
+    responses.push(res.data);
+    currentVersion = res.data?.version;
+  }
+  return responses;
 };
 
 export const ticketService = {

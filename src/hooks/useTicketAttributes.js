@@ -64,10 +64,22 @@ export const useTicketAttributes = ({ ticket, onRefresh }) => {
         setIsUpdating(true);
         let failed = false;
         try {
-            const promises = [];
+            let version = ticket.version;
+            let conflict = false;
+            // Each call sends the version returned by the previous one, so they run in sequence.
+            const run = async (call) => {
+                if (conflict) return;
+                try {
+                    const res = await call(version);
+                    version = (Array.isArray(res) ? res[res.length - 1] : res)?.version ?? version;
+                } catch (error) {
+                    if (error.response?.status === 409) conflict = true;
+                    else failed = true;
+                }
+            };
 
             if (formData.priority !== ticket.priority) {
-                promises.push(ticketService.changePriority(ticket.id, formData.priority));
+                await run(v => ticketService.changePriority(ticket.id, formData.priority, v));
             }
 
             const currentNames = ticket.labels.map(l => typeof l === "object" ? l.name : l);
@@ -77,22 +89,20 @@ export const useTicketAttributes = ({ ticket, onRefresh }) => {
                 .filter(n => !currentNames.includes(n))
                 .map(n => availableLabels.find(al => al.name === n)?.id);
             if (labelsToAddIds.some(id => id === undefined)) failed = true;
-            // One call per label: assignLabels uses Promise.all inside, so a single
-            // call with several ids would settle before its other requests finish.
-            labelsToAddIds
-                .filter(id => id !== undefined)
-                .forEach(id => promises.push(ticketService.assignLabels(ticket.id, [id])));
+            for (const id of labelsToAddIds.filter(id => id !== undefined)) {
+                await run(v => ticketService.assignLabels(ticket.id, [id], v));
+            }
 
-            ticket.labels
-                .filter(l => !formNames.includes(typeof l === "object" ? l.name : l))
-                .forEach(l => {
-                    const id = typeof l === "object" ? l.id : availableLabels.find(al => al.name === l)?.id;
-                    if (id === undefined) failed = true;
-                    else promises.push(ticketService.removeLabel(ticket.id, id));
-                });
+            for (const l of ticket.labels.filter(l => !formNames.includes(typeof l === "object" ? l.name : l))) {
+                const id = typeof l === "object" ? l.id : availableLabels.find(al => al.name === l)?.id;
+                if (id === undefined) failed = true;
+                else await run(v => ticketService.removeLabel(ticket.id, id, v));
+            }
 
-            const results = await Promise.allSettled(promises);
-            if (results.some(r => r.status === "rejected")) failed = true;
+            if (conflict) {
+                enqueueSnackbar("El ticket ha cambiado. Recárgalo antes de guardar.", { variant: "error" });
+                return false;
+            }
 
             try {
                 // fetchTicket reports a failed refresh with `false` instead of rejecting.
@@ -106,6 +116,7 @@ export const useTicketAttributes = ({ ticket, onRefresh }) => {
             } else {
                 enqueueSnackbar("Atributos actualizados con éxito", { variant: "success" });
             }
+            return true;
         } finally {
             setIsUpdating(false);
         }
