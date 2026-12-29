@@ -4,16 +4,22 @@ import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import AppModal from "../common/AppModal";
 import { getRole } from "../../utils/userHelpers";
 
-const DeactivateUserModal = ({ open, onClose, user, onDeactivate, onError}) => {
+const DeactivateUserModal = ({ open, onClose, user, onDeactivate }) => {
     const [reassignEmail, setReassignEmail] = useState("");
     const [wantsToReassign, setWantsToReassign] = useState(false);
     const [error, setError] = useState("");
 
-    // Limpia el formulario al cerrar el modal, ajustado durante el render.
+    // Limpia el formulario al cerrar el modal o al cambiar de usuario, ajustado durante el render.
     const [prevOpen, setPrevOpen] = useState(open);
-    if (open !== prevOpen) {
+    const [prevUser, setPrevUser] = useState(user);
+    if (open !== prevOpen || user !== prevUser) {
         setPrevOpen(open);
-        if (!open) { setReassignEmail(""); setError(""); }
+        setPrevUser(user);
+        if (!open || user !== prevUser) {
+            setReassignEmail("");
+            setWantsToReassign(false);
+            setError("");
+        }
     }
 
     if (!user) return null;
@@ -32,8 +38,8 @@ const DeactivateUserModal = ({ open, onClose, user, onDeactivate, onError}) => {
             const finalEmail = requiresEmail ? reassignEmail.trim() : null;
             await onDeactivate(user.id, finalEmail);
             onClose();
-        } catch (err) {
-            onError(err);
+        } catch {
+            // The error is already reported by the caller; keep the modal open.
         }
     };
 
@@ -47,7 +53,7 @@ const DeactivateUserModal = ({ open, onClose, user, onDeactivate, onError}) => {
                 <>
                     <Button color="inherit" onClick={onClose}>Cancelar</Button>
                     <Button variant="contained" color="error" onClick={handleConfirm}>
-                        {hasActiveTickets ? "Reasignar y desactivar" : "Desactivar usuario"}
+                        {hasActiveTickets && (getRole(user) === "ADMIN" || wantsToReassign) ? "Reasignar y desactivar" : "Desactivar usuario"}
                     </Button>
                 </>
             }
@@ -109,7 +115,7 @@ const DeactivateUserModal = ({ open, onClose, user, onDeactivate, onError}) => {
                 )
             ) : (
                 <Typography variant="body1" color="text.secondary">
-                        "Este usuario no tiene tickets activos. Puedes desactivarlo directamente."
+                        Este usuario no tiene tickets activos. Puedes desactivarlo directamente.
                 </Typography>
             )}
 
