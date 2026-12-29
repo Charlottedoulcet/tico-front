@@ -203,6 +203,25 @@ describe("UsersPage: desactivar usuarios", () => {
     expect(screen.getAllByText("Fallo al desactivar")).toHaveLength(1);
   });
 
+  it("una página posterior de la carga en curso no deshace lo guardado", async () => {
+    const user = userEvent.setup();
+    userService.deactivateUser.mockRejectedValue({ friendlyMessage: "Fallo al desactivar" });
+    const firstPage = [ana, ...Array.from({ length: 19 }, (_, i) => ({ ...bea, id: 100 + i, name: `Bea ${i}`, email: `b${i}@x.com` }))];
+    let releaseSecondPage;
+    userService.getAllUsers.mockImplementation((page) => (
+      page === 0 ? Promise.resolve(firstPage) : new Promise((resolve) => { releaseSecondPage = resolve; })
+    ));
+    await openReassign(user);
+    await confirmReassign(user);
+    expect(await screen.findAllByText("Fallo al desactivar")).toHaveLength(1);
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancelar" }));
+    expect(screen.getByText(/Sincronizando usuarios/)).toBeInTheDocument();
+    releaseSecondPage([root]);
+    expect(await screen.findByText(/Administra los empleados/)).toBeInTheDocument();
+    expect(screen.getAllByText("Ana Nueva").length).toBeGreaterThan(0);
+    expect(screen.queryByText("ana@x.com")).not.toBeInTheDocument();
+  });
+
   it("usa el rol pendiente: un empleado pasado a admin debe indicar el email", async () => {
     const user = userEvent.setup();
     await openReassign(user, "Admin");

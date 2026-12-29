@@ -16,7 +16,7 @@ export const useUsers = () => {
 
     const fetchFn = useCallback((page, size) => userService.getAllUsers(page, size), []);
 
-    const { data: users, loading, isSyncing, error, refetch: fetchUsers, setData: setUsers } = useProgressiveFetch(fetchFn);
+    const { data: users, loading, isSyncing, error, refetch: fetchUsers, patchItem } = useProgressiveFetch(fetchFn);
 
     const createUser = async (formData) => {
         await userService.createUser(formData);
@@ -37,7 +37,7 @@ export const useUsers = () => {
         if (pendingEdits) {
             await userService.updateUser(userId, pendingEdits);
             // The edits are saved: reflect them in the list even if the deactivation fails.
-            setUsers(prev => prev.map(u => (u.id === userId ? { ...u, ...pendingEdits } : u)));
+            patchItem(userId, pendingEdits);
         }
         await userService.deactivateUser(userId, reassignEmail);
         await fetchUsers();
