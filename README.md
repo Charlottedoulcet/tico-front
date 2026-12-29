@@ -246,8 +246,8 @@ src/tests/
 
 ### Requisitos previos
 
-- **Node.js 18** o superior
-- **npm 9** o superior
+- **Node.js 20.19.0** o superior (`.nvmrc` fija la versión 22.12.0)
+- **npm 10** o superior (incluido con Node 20)
 - El **Backend** corriendo en `http://localhost:8080` ([ver README Backend](../tico_backEnd/README.md))
 
 > **Nota:** copia el archivo `logoTico.png` del backend (`tico_backEnd/src/main/resources/images/logoTico.png`) a `src/assets/logoTico.png` para que el logo aparezca correctamente.
@@ -323,6 +323,28 @@ Los tests de integración montan componentes reales junto con el `AuthProvider` 
 | `npm run test`          | Ejecutar tests con Vitest                     |
 | `npm run test:ui`       | Ejecutar tests con interfaz gráfica           |
 | `npm run test:coverage` | Ejecutar tests con informe de cobertura       |
+
+---
+
+## ✅ Integración continua (CI)
+
+El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml), llamado **CI**, se ejecuta en cada pull request (hacia cualquier rama base). Usa la versión de Node de `.nvmrc` y ejecuta, en este orden:
+
+1. **Instalación**: `npm ci`
+2. **Lint**: `npm run lint`
+3. **Tests**: `npm test -- --run` (una sola ejecución, sin modo watch)
+4. **Build**: `npm run build`
+
+Si un paso falla, los siguientes no se ejecutan y el pull request queda marcado como fallido. Para comprobarlo en local antes de subir los cambios:
+
+```bash
+npm ci
+npm run lint
+npm test -- --run
+npm run build
+```
+
+El workflow solo comprueba el código: el despliegue sigue haciéndose en Render. Para impedir el merge con checks fallidos, se puede marcar **CI** como obligatorio en las reglas de protección de ramas de GitHub.
 
 ---
 
