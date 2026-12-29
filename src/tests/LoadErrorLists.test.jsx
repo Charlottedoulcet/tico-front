@@ -301,3 +301,201 @@ describe("useProgressiveFetch: error", () => {
     expect(result.current.data).toEqual([{ id: 2 }]);
   });
 });
+
+describe("useProgressiveFetch: refetch silencioso", () => {
+  const wrapper = ({ children }) => <SnackbarProvider>{children}</SnackbarProvider>;
+
+  it("silent conserva los datos y no activa loading hasta reemplazarlos", async () => {
+    const second = deferred();
+    const fetchFn = vi.fn()
+      .mockResolvedValueOnce([{ id: 1 }])
+      .mockImplementationOnce(() => second.promise);
+    const { result } = renderHook(() => useProgressiveFetch(fetchFn, 20), { wrapper });
+    await waitFor(() => expect(result.current.isSyncing).toBe(false));
+
+    let pending;
+    act(() => { pending = result.current.refetch({ silent: true }); });
+    expect(result.current.loading).toBe(false);
+    expect(result.current.error).toBe(false);
+    expect(result.current.data).toEqual([{ id: 1 }]);
+
+    await act(async () => { second.resolve([{ id: 2 }, { id: 3 }]); await pending; });
+    expect(result.current.loading).toBe(false);
+    expect(result.current.data).toEqual([{ id: 2 }, { id: 3 }]);
+  });
+
+  it("silent que falla conserva los datos antiguos", async () => {
+    const fetchFn = vi.fn()
+      .mockResolvedValueOnce([{ id: 1 }])
+      .mockRejectedValueOnce({ friendlyMessage: "Fallo" });
+    const { result } = renderHook(() => useProgressiveFetch(fetchFn, 20), { wrapper });
+    await waitFor(() => expect(result.current.isSyncing).toBe(false));
+
+    await act(async () => { await result.current.refetch({ silent: true }); });
+    expect(result.current.data).toEqual([{ id: 1 }]);
+    expect(result.current.loading).toBe(false);
+  });
+
+  it("el refetch por defecto sigue vaciando los datos y mostrando loading", async () => {
+    const second = deferred();
+    const fetchFn = vi.fn()
+      .mockResolvedValueOnce([{ id: 1 }])
+      .mockImplementationOnce(() => second.promise);
+    const { result } = renderHook(() => useProgressiveFetch(fetchFn, 20), { wrapper });
+    await waitFor(() => expect(result.current.isSyncing).toBe(false));
+
+    act(() => { result.current.refetch(); });
+    expect(result.current.loading).toBe(true);
+    expect(result.current.data).toEqual([]);
+    await act(async () => second.resolve([{ id: 2 }]));
+    expect(result.current.data).toEqual([{ id: 2 }]);
+  });
+});
+
+describe("LabelsPage: crear etiqueta", () => {
+  const makeLabel = (id, name) => ({ id, name, color: "#ff0000", active: true });
+  const manyLabels = Array.from({ length: 7 }, (_, i) => makeLabel(i + 1, `Etiqueta ${i + 1}`));
+  const SUCCESS = "¡Etiqueta creada con éxito!";
+
+  const openAndSave = async (user, name = "Nueva") => {
+    await user.click(await screen.findByRole("button", { name: /Nueva Etiqueta/ }));
+    await user.type(await screen.findByRole("textbox", { name: "Nombre de la etiqueta" }), name);
+    await user.click(screen.getByRole("button", { name: "Guardar Etiqueta" }));
+  };
+
+  const searchBox = () => screen.getAllByPlaceholderText("Buscar etiqueta...")[0];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("muestra el éxito sin pantalla de carga ni formulario y luego la nueva etiqueta", async () => {
+    const user = userEvent.setup();
+    const refresh = deferred();
+    labelService.getAllLabels.mockResolvedValueOnce([makeLabel(1, "Existente")]);
+    labelService.getAllLabels.mockImplementationOnce(() => refresh.promise);
+    labelService.createLabel.mockResolvedValue({});
+    render(wrap(<LabelsPage />));
+
+    await user.click(await screen.findByRole("button", { name: /Nueva Etiqueta/ }));
+    await user.type(await screen.findByRole("textbox", { name: "Nombre de la etiqueta" }), "Nueva");
+    screen.getByRole("button", { name: "Guardar Etiqueta" }).focus();
+    await user.keyboard("{Enter}");
+
+    expect(await screen.findByText(SUCCESS)).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Nombre de la etiqueta" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Guardar Etiqueta" })).not.toBeInTheDocument();
+
+    await act(async () => refresh.resolve([makeLabel(1, "Existente"), makeLabel(2, "Nueva")]));
+    expect(screen.getByText(SUCCESS)).toBeInTheDocument();
+    expect((await screen.findAllByText("Nueva"))[0]).toBeInTheDocument();
+  });
+
+  it("conserva el texto de búsqueda y el filtro tras crear", async () => {
+    const user = userEvent.setup();
+    const initial = [makeLabel(1, "Bug uno"), makeLabel(2, "Otra cosa")];
+    const refresh = deferred();
+    labelService.getAllLabels.mockResolvedValueOnce(initial);
+    labelService.getAllLabels.mockImplementationOnce(() => refresh.promise);
+    labelService.createLabel.mockResolvedValue({});
+    render(wrap(<LabelsPage />));
+
+    await screen.findAllByText("Bug uno");
+    await user.type(searchBox(), "Bug");
+    await openAndSave(user);
+    expect(await screen.findByText(SUCCESS)).toBeInTheDocument();
+    await act(async () => refresh.resolve([...initial, makeLabel(3, "Nueva")]));
+
+    expect(searchBox()).toHaveValue("Bug");
+    expect(screen.getAllByText("Bug uno")[0]).toBeInTheDocument();
+    expect(screen.queryByText("Otra cosa")).not.toBeInTheDocument();
+  });
+
+  it("mantiene la página actual tras crear", async () => {
+    const user = userEvent.setup();
+    labelService.getAllLabels.mockResolvedValueOnce(manyLabels);
+    labelService.getAllLabels.mockResolvedValueOnce([...manyLabels, makeLabel(8, "Nueva")]);
+    labelService.createLabel.mockResolvedValue({});
+    render(wrap(<LabelsPage />));
+
+    await user.click(await screen.findByRole("button", { name: "Go to page 2" }));
+    expect(screen.getByRole("button", { name: "page 2" })).toHaveAttribute("aria-current", "page");
+
+    await openAndSave(user);
+    expect(await screen.findByText(SUCCESS)).toBeInTheDocument();
+    await waitFor(() => expect(labelService.getAllLabels).toHaveBeenCalledTimes(2));
+
+    expect(screen.getByRole("button", { name: "page 2" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("cambiar la búsqueda vuelve a la página 1", async () => {
+    const user = userEvent.setup();
+    labelService.getAllLabels.mockResolvedValue(manyLabels);
+    render(wrap(<LabelsPage />));
+
+    await user.click(await screen.findByRole("button", { name: "Go to page 2" }));
+    await user.type(searchBox(), "Etiqueta");
+
+    expect(screen.getByRole("button", { name: "page 1" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("el diálogo se cierra solo a los 1,5 s y al reabrir el formulario está vacío", async () => {
+    const user = userEvent.setup();
+    labelService.getAllLabels.mockResolvedValue([makeLabel(1, "Existente")]);
+    labelService.createLabel.mockResolvedValue({});
+    render(wrap(<LabelsPage />));
+
+    await openAndSave(user);
+    expect(await screen.findByText(SUCCESS)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument(), { timeout: 4000 });
+
+    await new Promise((r) => setTimeout(r, 400));
+    await user.click(screen.getByRole("button", { name: /Nueva Etiqueta/ }));
+    expect(await screen.findByRole("textbox", { name: "Nombre de la etiqueta" })).toHaveValue("");
+    expect(screen.queryByText(SUCCESS)).not.toBeInTheDocument();
+  }, 10000);
+
+  it("la pantalla de éxito se cierra con Escape", async () => {
+    const user = userEvent.setup();
+    labelService.getAllLabels.mockResolvedValue([makeLabel(1, "Existente")]);
+    labelService.createLabel.mockResolvedValue({});
+    render(wrap(<LabelsPage />));
+
+    await openAndSave(user);
+    expect(await screen.findByText(SUCCESS)).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("si createLabel falla, el formulario sigue con el error y no se refresca la lista", async () => {
+    const user = userEvent.setup();
+    labelService.getAllLabels.mockResolvedValue([makeLabel(1, "Existente")]);
+    labelService.createLabel.mockRejectedValue({ friendlyMessage: "Nombre duplicado" });
+    render(wrap(<LabelsPage />));
+
+    await openAndSave(user);
+
+    expect((await screen.findAllByText("Nombre duplicado"))[0]).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Nombre de la etiqueta" })).toBeInTheDocument();
+    expect(screen.queryByText(SUCCESS)).not.toBeInTheDocument();
+    expect(labelService.getAllLabels).toHaveBeenCalledTimes(1);
+  });
+
+  it("si falla el refresco tras crear, se ve el éxito, el aviso de error y la lista antigua", async () => {
+    const user = userEvent.setup();
+    labelService.getAllLabels.mockResolvedValueOnce([makeLabel(1, "Existente")]);
+    labelService.getAllLabels.mockRejectedValueOnce({ friendlyMessage: "Fallo al refrescar" });
+    labelService.createLabel.mockResolvedValue({});
+    render(wrap(<LabelsPage />));
+
+    await openAndSave(user);
+
+    expect(await screen.findByText(SUCCESS)).toBeInTheDocument();
+    expect(await screen.findByText("Fallo al refrescar")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reintentar" })).not.toBeInTheDocument();
+    expect(screen.queryByText(MESSAGE)).not.toBeInTheDocument();
+    expect(screen.getAllByText("Existente")[0]).toBeInTheDocument();
+  });
+});
