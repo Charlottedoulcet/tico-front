@@ -16,19 +16,6 @@ export const TICKET_PRIORITY = {
     LOW: "LOW",
 };
 
-export const PRIORITY_LABELS = {
-    [TICKET_PRIORITY.CRITICAL]: "Urgente",
-    [TICKET_PRIORITY.HIGH]: "Alta",
-    [TICKET_PRIORITY.MEDIUM]: "Media",
-    [TICKET_PRIORITY.LOW]: "Baja",
-};
-
-export const STATUS_LABELS = {
-    [TICKET_STATUS.OPEN]: "Abierto",
-    [TICKET_STATUS.IN_PROGRESS]: "En progreso",
-    [TICKET_STATUS.CLOSED]: "Cerrado",
-};
-
 export const STATUS_CONFIG = {
     [TICKET_STATUS.OPEN]:        { label: "Abierto",   key: "open",   weight: 3 },
     [TICKET_STATUS.IN_PROGRESS]: { label: "En curso",  key: "inProg", weight: 2 },

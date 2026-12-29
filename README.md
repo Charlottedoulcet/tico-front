@@ -146,7 +146,6 @@ src/
 │   │
 │   └── users/                       # Gestión de usuarios (ADMIN)
 │       ├── CreateUserModal.jsx
-│       ├── DeleteUserModal.jsx
 │       ├── EditUserModal.jsx
 │       ├── UserForm.jsx
 │       └── UsersTable.jsx
@@ -166,7 +165,6 @@ src/
 │
 ├── pages/                           # Componentes de página (uno por ruta)
 │   ├── ActivationPage.jsx             → Activación de cuenta por código
-│   ├── DashboardAdmin.jsx             → Dashboard del administrador
 │   ├── DetailTicketPage.jsx           → Detalle completo de un ticket
 │   ├── LabelsPage.jsx                 → Gestión de etiquetas (ADMIN)
 │   ├── LoginPage.jsx                  → Login
@@ -400,7 +398,7 @@ Todas las funciones de servicio usan `async/await` y devuelven el cuerpo de la r
 | Servicio                  | Descripción                                                                               |
 | ------------------------- | ----------------------------------------------------------------------------------------- |
 | `authService.js`          | Login                                                                                     |
-| `ticketService.js`        | CRUD completo de tickets + acciones (asignar, cambiar estado, cerrar, reabrir, etiquetas) |
+| `ticketService.js`        | CRUD completo de tickets + acciones (asignar, cerrar, reabrir, etiquetas)                 |
 | `ticketMessageService.js` | Mensajes de un ticket                                                                     |
 | `labelService.js`         | CRUD etiquetas                                                                            |
 | `userService.js`          | Crear, listar, editar, activar/desactivar usuarios                                        |

@@ -31,10 +31,8 @@ describe("services: cada función resuelve al cuerpo de la respuesta", () => {
     ["ticketService.createTicket", "post", "/api/tickets", () => ticketService.createTicket({ title: "t" })],
     ["ticketService.closeTicket", "patch", "/api/tickets/1/close", () => ticketService.closeTicket(1, "fin")],
     ["ticketService.reopenTicket", "patch", "/api/tickets/1/reopen", () => ticketService.reopenTicket(1)],
-    ["ticketService.changeStatus", "patch", "/api/tickets/1/status", () => ticketService.changeStatus(1, "OPEN")],
     ["ticketService.changePriority", "patch", "/api/tickets/1/priority", () => ticketService.changePriority(1, "HIGH")],
     ["ticketService.assignAdmin", "patch", "/api/tickets/1/assign-admin", () => ticketService.assignAdmin(1, 2)],
-    ["ticketService.assignLabel", "post", "/api/tickets/1/labels/2", () => ticketService.assignLabel(1, 2)],
     ["ticketService.removeLabel", "delete", "/api/tickets/1/labels/2", () => ticketService.removeLabel(1, 2)],
     ["ticketService.getTicketById", "get", "/api/tickets/1/detail", () => ticketService.getTicketById(1)],
     ["labelService.deactivateLabel", "patch", "/api/labels/1/deactivate", () => labelService.deactivateLabel(1)],
@@ -42,7 +40,6 @@ describe("services: cada función resuelve al cuerpo de la respuesta", () => {
     ["labelService.getActiveLabels", "get", "/api/labels/active", () => labelService.getActiveLabels()],
     ["labelService.createLabel", "post", "/api/labels", () => labelService.createLabel({ name: "x" })],
     ["labelService.updateLabel", "put", "/api/labels/1", () => labelService.updateLabel(1, { name: "x" })],
-    ["userService.getUserById", "get", "/api/users/1", () => userService.getUserById(1)],
     ["userService.createUser", "post", "/api/users", () => userService.createUser({ name: "x" })],
     ["userService.updateUser", "put", "/api/users/1", () => userService.updateUser(1, { name: "x" })],
     ["userService.toggleUserActive", "patch", "/api/users/1/active", () => userService.toggleUserActive(1)],
@@ -51,7 +48,6 @@ describe("services: cada función resuelve al cuerpo de la respuesta", () => {
     ["notificationService.markAsRead", "put", "/api/notifications/3/read", () => notificationService.markAsRead(3)],
     ["notificationService.markAllAsRead", "put", "/api/notifications/read-all", () => notificationService.markAllAsRead()],
     ["ticketMessageService.createMessage", "post", "/api/tickets/1/messages", () => ticketMessageService.createMessage(1, { text: "x" })],
-    ["ticketMessageService.deleteMessage", "delete", "/api/tickets/1/messages/2", () => ticketMessageService.deleteMessage(1, 2)],
   ])("%s", async (_name, method, path, call) => {
     respond(method, path);
     await expect(call()).resolves.toEqual(BODY);
@@ -65,7 +61,6 @@ describe("services: cada función resuelve al cuerpo de la respuesta", () => {
     respond("get", "/api/tickets/assigned", page(items));
     respond("get", "/api/tickets", page(items));
     respond("get", "/api/labels", page(items));
-    respond("get", "/api/labels/filter", page(items));
 
     for (const call of [
       userService.getAllUsers,
@@ -74,18 +69,9 @@ describe("services: cada función resuelve al cuerpo de la respuesta", () => {
       ticketService.getAssignedTickets,
       ticketService.getAllTickets,
       labelService.getAllLabels,
-      () => labelService.searchLabels("a"),
     ]) {
       await expect(call()).resolves.toEqual(items);
     }
-  });
-
-  it("getUserActiveTickets filtra los CLOSED del cuerpo", async () => {
-    respond("get", "/api/tickets/my-tickets", [
-      { id: 1, status: "OPEN" },
-      { id: 2, status: "CLOSED" },
-    ]);
-    await expect(userService.getUserActiveTickets(5)).resolves.toEqual([{ id: 1, status: "OPEN" }]);
   });
 
   it("getMessagesByTicketId mantiene su fallback content ?? data ?? []", async () => {

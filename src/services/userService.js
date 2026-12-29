@@ -10,16 +10,6 @@ export const getAllAdmins = async () => {
   return res.data.content;
 };
 
-export const getUserById = async (userId) => {
-  const res = await api.get(`/api/users/${userId}`);
-  return res.data;
-};
-
-export const getUserActiveTickets = async (userId) => {
-  const res = await api.get(`/api/tickets/my-tickets`, { params: { userId } });
-  return res.data.filter(t => t.status !== "CLOSED");
-};
-
 export const createUser = async (formData) => {
   const res = await api.post(`/api/users`, formData);
   return res.data;
@@ -42,8 +32,6 @@ export const deactivateUser = async (userId, reassignEmail) => {
 
 export const userService = {
   getAllUsers,
-  getUserById,
-  getUserActiveTickets,
   createUser,
   getAllAdmins,
   updateUser,

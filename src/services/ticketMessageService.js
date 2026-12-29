@@ -10,13 +10,7 @@ export const createMessage = async (ticketId, messageData) => {
   return res.data;
 };
 
-export const deleteMessage = async (ticketId, messageId) => {
-  const res = await api.delete(`/api/tickets/${ticketId}/messages/${messageId}`);
-  return res.data;
-};
-
 export const ticketMessageService = {
   getMessagesByTicketId,
   createMessage,
-  deleteMessage,
 };

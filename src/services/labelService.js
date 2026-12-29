@@ -30,17 +30,11 @@ export const activateLabel = async (id) => {
   return res.data;
 };
 
-export const searchLabels = async (name) => {
-  const res = await api.get(`/api/labels/filter`, { params: { name, size: 100 } });
-  return res.data.content;
-};
-
 export const labelService = {
   getAllLabels,
   createLabel,
   updateLabel,
   deactivateLabel,
-  searchLabels,
   activateLabel,
   getActiveLabels
 };

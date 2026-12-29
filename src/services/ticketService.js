@@ -30,11 +30,6 @@ export const reopenTicket = async (ticketId) => {
   return res.data;
 };
 
-export const changeStatus = async (ticketId, status) => {
-  const res = await api.patch(`/api/tickets/${ticketId}/status`, { status });
-  return res.data;
-};
-
 export const changePriority = async (ticketId, priority) => {
   const res = await api.patch(`/api/tickets/${ticketId}/priority`, { priority });
   return res.data;
@@ -42,12 +37,6 @@ export const changePriority = async (ticketId, priority) => {
 
 export const assignAdmin = async (ticketId, adminId) => {
   const res = await api.patch(`/api/tickets/${ticketId}/assign-admin`, { adminId });
-  return res.data;
-};
-
-//se tendrá que eliminar por s
-export const assignLabel = async (ticketId, labelId) => {
-  const res = await api.post(`/api/tickets/${ticketId}/labels/${labelId}`);
   return res.data;
 };
 
@@ -80,5 +69,4 @@ export const ticketService = {
   removeLabel,
   getTicketById,
   reopenTicket,
-  changeStatus
 };
