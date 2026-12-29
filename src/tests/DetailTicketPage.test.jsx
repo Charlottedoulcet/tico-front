@@ -228,6 +228,61 @@ describe("DetailTicketPage al cambiar de ticket", () => {
   });
 });
 
+describe("DetailTicketPage mensaje de cierre", () => {
+  const TITLE = "Mensaje de cierre";
+  const withClosing = (closingMessage, status = "CLOSED") => ({
+    ...makeTicket(1, "Ticket A"),
+    status,
+    closingMessage,
+  });
+
+  const openWith = async (ticket) => {
+    ticketService.getTicketById.mockResolvedValue(ticket);
+    renderPage();
+    expect(await screen.findByRole("heading", { name: "Ticket A" })).toBeInTheDocument();
+    expect(await screen.findByText("Mensaje de A")).toBeInTheDocument();
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useAuth.mockReturnValue({ user: admin });
+    ticketMessageService.getMessagesByTicketId.mockImplementation((id) =>
+      Promise.resolve(MESSAGES[id])
+    );
+  });
+
+  it("muestra título y texto entre la descripción y el historial", async () => {
+    await openWith(withClosing("Reiniciado el servidor"));
+
+    const title = screen.getByText(TITLE);
+    expect(screen.getByText("Reiniciado el servidor")).toBeInTheDocument();
+    const before = screen.getByText("Descripcion Ticket A");
+    const after = screen.getByText("Mensaje de A");
+    expect(before.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(title.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it.each([[null], [""], ["   "]])("no muestra el bloque si el mensaje es %j", async (msg) => {
+    await openWith(withClosing(msg));
+    expect(screen.queryByText(TITLE)).not.toBeInTheDocument();
+  });
+
+  it("no muestra el bloque si el ticket no está cerrado", async () => {
+    await openWith(withClosing("Reiniciado el servidor", "OPEN"));
+    expect(screen.queryByText(TITLE)).not.toBeInTheDocument();
+    expect(screen.queryByText("Reiniciado el servidor")).not.toBeInTheDocument();
+  });
+
+  it("mantiene los saltos de línea y muestra el HTML como texto literal", async () => {
+    await openWith(withClosing("linea uno\nlinea dos <b>negrita</b>"));
+
+    const text = screen.getByText(/linea uno/);
+    expect(text.textContent).toBe("linea uno\nlinea dos <b>negrita</b>");
+    expect(text).toHaveStyle({ whiteSpace: "pre-line" });
+    expect(text.querySelector("b")).toBeNull();
+  });
+});
+
 describe("DetailTicketPage al guardar etiquetas y prioridad", () => {
   const INACTIVE = { id: 7, name: "Vieja", isActive: false };
   const ERROR_TEXT = "No se han podido guardar todos los cambios.";
