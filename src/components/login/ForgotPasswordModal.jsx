@@ -19,6 +19,7 @@ export default function ForgotPasswordModal({ open, onClose, onSuccess }) {
     const successMsg = "Si el email está registrado, recibirás las instrucciones en breve."
     setError(null);
     if (!email) return setError("Introduce tu correo electrónico.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setError("El correo electrónico no es válido.");
 
     setLoading(true);
     try {

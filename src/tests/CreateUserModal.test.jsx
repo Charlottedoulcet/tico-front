@@ -228,6 +228,108 @@ describe("CreateUserModal: errores del servidor", () => {
   });
 });
 
+describe("EditUserModal: errores del servidor", () => {
+  const editUser = { id: 1, name: "Ana", email: "ana@test.com", roles: ["EMPLOYEE"], isActive: true };
+
+  const setupEdit = (onEdit) => {
+    const onClose = vi.fn();
+    const onError = vi.fn();
+    const user = userEvent.setup();
+    const Harness = () => {
+      const [open, setOpen] = useState(true);
+      return (
+        <ThemeProvider theme={theme}>
+          <button onClick={() => setOpen(true)}>Abrir</button>
+          <EditUserModal
+            open={open}
+            onClose={() => {
+              onClose();
+              setOpen(false);
+            }}
+            onEdit={onEdit}
+            onError={onError}
+            onNeedsReassign={vi.fn()}
+            user={editUser}
+          />
+        </ThemeProvider>
+      );
+    };
+    render(<Harness />);
+    return { user, onClose, onError };
+  };
+  const save = () => screen.getByRole("button", { name: "Guardar Cambios" });
+
+  it("un 400 con errores muestra cada mensaje en su campo, sin snackbar y conservando valores", async () => {
+    const { user, onError, onClose } = setupEdit(vi.fn().mockRejectedValue(badRequest(ALL_ERRORS)));
+    await fill(user);
+    await user.click(save());
+
+    expect(await screen.findByText("Error nombre")).toBeInTheDocument();
+    expect(nameBox()).toHaveAttribute("aria-invalid", "true");
+    expect(nameBox()).toHaveAccessibleDescription("Error nombre");
+    expect(emailBox()).toHaveAccessibleDescription("Error email");
+    expect(screen.getByRole("combobox", { name: "Rol" })).toHaveAccessibleDescription("Error rol");
+    expect(onError).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(nameBox()).toHaveValue("Ana");
+    expect(emailBox()).toHaveValue("ana@test.com");
+  });
+
+  it("escribir en un campo borra solo su error; cerrar y reabrir no deja errores", async () => {
+    const { user } = setupEdit(vi.fn().mockRejectedValue(badRequest(ALL_ERRORS)));
+    await user.click(save());
+    await screen.findByText("Error nombre");
+
+    await user.type(nameBox(), "x");
+    expect(screen.queryByText("Error nombre")).not.toBeInTheDocument();
+    expect(screen.getByText("Error email")).toBeInTheDocument();
+    expect(screen.getByText("Error rol")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Abrir" }));
+    await screen.findByRole("textbox", { name: "Nombre" });
+    expect(screen.queryByText("Error email")).not.toBeInTheDocument();
+    expect(screen.queryByText("Error rol")).not.toBeInTheDocument();
+  });
+
+  it("cambiar de usuario borra los errores y un envío tardío del anterior no los aplica", async () => {
+    const pending = deferred();
+    const onEdit = vi.fn().mockReturnValueOnce(pending.promise);
+    const other = { id: 2, name: "Luis", email: "luis@test.com", roles: ["EMPLOYEE"], isActive: true };
+    const ui = (u) => (
+      <ThemeProvider theme={theme}>
+        <EditUserModal open onClose={vi.fn()} onEdit={onEdit} onError={vi.fn()} onNeedsReassign={vi.fn()} user={u} />
+      </ThemeProvider>
+    );
+    const user = userEvent.setup();
+    const { rerender } = render(ui(editUser));
+    await user.click(save());
+    rerender(ui(other));
+    await act(async () => pending.reject(badRequest(ALL_ERRORS)));
+
+    expect(screen.queryByText("Error nombre")).not.toBeInTheDocument();
+    expect(nameBox()).toHaveValue("Luis");
+
+    onEdit.mockRejectedValueOnce(badRequest(ALL_ERRORS));
+    await user.click(save());
+    await screen.findByText("Error nombre");
+    rerender(ui(editUser));
+    expect(screen.queryByText("Error nombre")).not.toBeInTheDocument();
+    expect(screen.queryByText("Error email")).not.toBeInTheDocument();
+  });
+
+  it("un error sin errores llama a onError y no muestra errores de campo", async () => {
+    const error = { response: { status: 500, data: { mensaje: "Error" } }, friendlyMessage: "Error" };
+    const { user, onError } = setupEdit(vi.fn().mockRejectedValue(error));
+    await user.click(save());
+
+    await waitFor(() => expect(onError).toHaveBeenCalledWith(error));
+    expect(nameBox()).not.toHaveAttribute("aria-invalid", "true");
+    expect(document.querySelector(".MuiFormHelperText-root")).toBeNull();
+  });
+});
+
 describe("EditUserModal: sin errores de servidor", () => {
   it("no muestra helperText ni estado de error en sus campos", () => {
     render(

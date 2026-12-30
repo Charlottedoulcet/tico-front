@@ -103,6 +103,14 @@ describe("CreateTicketForm", () => {
     expect(screen.getByText("Se requiere seleccionar al menos una etiqueta.")).toBeInTheDocument();
   });
 
+  it("marca la prioridad como obligatoria con * y aria-required", () => {
+    renderCreateTicketForm();
+    const label = document.getElementById("ticket-priority-label");
+    expect(label).toHaveTextContent("*");
+    expect(label.textContent).toMatch(/^Prioridad/);
+    expect(screen.getByRole("combobox", { name: /prioridad/i })).toHaveAttribute("aria-required", "true");
+  });
+
   it("muestra error si el título es demasiado corto", async () => {
     renderCreateTicketForm();
     await userEvent.type(screen.getByPlaceholderText("Describe brevemente el problema..."), "abc");
