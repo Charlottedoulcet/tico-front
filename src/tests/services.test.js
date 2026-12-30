@@ -147,6 +147,18 @@ describe("services: cada función resuelve al cuerpo de la respuesta", () => {
   });
 });
 
+describe("notificationService.markAsRead: notificación ya leída", () => {
+  it("trata un 404 como éxito", async () => {
+    respond("put", "/api/notifications/3/read", { mensaje: "ya leída" }, { status: 404 });
+    await expect(notificationService.markAsRead(3)).resolves.toMatchObject({ alreadyRead: true });
+  });
+
+  it("un 500 sigue rechazando", async () => {
+    respond("put", "/api/notifications/3/read", { mensaje: "fallo" }, { status: 500 });
+    await expect(notificationService.markAsRead(3)).rejects.toMatchObject({ response: { status: 500 } });
+  });
+});
+
 describe("ticketService: listas de tickets paginadas en el servidor", () => {
   const seen = [];
   const answer = { content: [{ id: 1 }], totalElements: 23 };
