@@ -71,6 +71,15 @@ describe("ProtectedLayout", () => {
     expect(parseFloat(ruleValue(inner, "margin-top", true) ?? "0")).toBe(0);
   });
 
+  it("en móvil el nombre TICO es legible: logo o texto con color y tamaño propios", () => {
+    renderLayout();
+    if (screen.queryByRole("img", { name: "Tico" })) return;
+    const text = screen.getByText("TICO");
+    expect(ruleValue(text, "color", false)).toBeTruthy();
+    expect(ruleValue(text, "font-size", false)).toBeTruthy();
+    expect(ruleValue(text, "flex-shrink", false) ?? ruleValue(text, "white-space", false)).toBeTruthy();
+  });
+
   describe("Volver a la lista", () => {
     beforeEach(() => {
       mockAdmin = false;

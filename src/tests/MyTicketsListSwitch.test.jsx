@@ -187,6 +187,13 @@ describe("MyTickets: paginación en el servidor", () => {
     expect(screen.queryByRole("button", { name: /page/ })).not.toBeInTheDocument();
     expect(cardValue("Abiertos")).toHaveTextContent("0");
   });
+
+  it("el subtítulo usa el singular con 1 ticket activo", async () => {
+    ticketService.getMyTickets.mockImplementation(serve([makeTicket(1, "Solo uno")]));
+    renderPage("/");
+
+    expect(await screen.findByText("1 ticket activo · 0 cerrados")).toBeInTheDocument();
+  });
 });
 
 describe("MyTickets: búsqueda en el servidor", () => {
