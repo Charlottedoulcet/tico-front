@@ -28,15 +28,15 @@
 
 **TICO** (Tickets CoHispania) es una aplicación web interna para la gestión de tickets de soporte IT de CoHispania. Los empleados crean y hacen seguimiento de sus tickets, mientras que los administradores los gestionan, asignan, priorizan y cierran — todo en una interfaz clara y responsiva.
 
-El proyecto fue desarrollado como proyecto final de bootcamp siguiendo un flujo de trabajo profesional con **React 19**, **MUI v9**, **React Router v7** y **autenticación JWT con control de acceso por rol**.
+El proyecto fue desarrollado como proyecto final de bootcamp siguiendo un flujo de trabajo profesional con **React 19**, **MUI v9**, **React Router v7** y **autenticación con cookie de sesión y control de acceso por rol**.
 
 La aplicación consume una API REST en Spring Boot ([ver README Backend](../tico_backEnd/README.md)).
 
 ### 🎯 Objetivos del proyecto
 
 - Construir una SPA completa con React 19 y React Router v7
-- Consumir una API REST con Axios e interceptores JWT centralizados
-- Implementar autenticación JWT con contexto persistente (localStorage)
+- Consumir una API REST con Axios e interceptores centralizados (cookie de sesión y CSRF)
+- Implementar autenticación con cookie HttpOnly y un contexto que lee el usuario de `/api/auth/me`
 - Gestionar la UI por rol (ADMIN vs EMPLOYEE) con rutas protegidas
 - Aplicar un sistema de diseño consistente con MUI v9 y un tema personalizado (colores corporativos de CoHispania)
 - Paginar los tickets en el servidor: solo se carga la página visible
@@ -45,7 +45,7 @@ La aplicación consume una API REST en Spring Boot ([ver README Backend](../tico
 
 ## ✨ Funcionalidades principales
 
-- 🔐 **Autenticación JWT** — login, sesión persistente via localStorage
+- 🔐 **Autenticación con cookie de sesión** — login, sesión persistente via cookie HttpOnly y `/api/auth/me`
 - 🔑 **Control de acceso por rol** — ADMIN y EMPLOYEE con vistas y rutas diferenciadas
 - ✉️ **Activación de cuenta** — página de activación con código recibido por email
 - 🔒 **Reseteo de contraseña** — flujo completo de recuperación desde el login
@@ -70,7 +70,7 @@ La aplicación consume una API REST en Spring Boot ([ver README Backend](../tico
 | MUI v9 + Emotion         | Biblioteca de componentes con tema personalizado |
 | notistack                | Toast notifications (snackbars)                  |
 | react-colorful           | Color picker para etiquetas                      |
-| Axios                    | Cliente HTTP con interceptores JWT               |
+| Axios                    | Cliente HTTP con interceptores (cookie y CSRF)   |
 | Vite 8                   | Servidor de desarrollo y bundler de producción   |
 | Vitest + Testing Library | Tests unitarios y de componentes                 |
 | ESLint                   | Calidad y consistencia del código                |
@@ -152,7 +152,7 @@ src/
 │
 ├── context/                         # Gestión del estado de autenticación
 │   ├── authContext.js                 → createContext
-│   ├── AuthContext.jsx                → Provider (token, user, login, logout)
+│   ├── AuthContext.jsx                → Provider (user, loading, login, logout)
 │   └── useAuth.js                     → Hook para acceder al contexto
 │
 ├── hooks/                           # Custom hooks
@@ -180,7 +180,7 @@ src/
 │   └── RoleRoute.jsx                  → Restringe rutas a un rol específico
 │
 ├── services/                        # Capa de comunicación con la API
-│   ├── api.js                         → Instancia Axios + interceptores JWT + manejo de 401
+│   ├── api.js                         → Instancia Axios + cookie + CSRF + manejo de 401
 │   ├── authService.js                 → Login
 │   ├── labelService.js                → CRUD etiquetas
 │   ├── notificationService.js         → Notificaciones
@@ -213,7 +213,7 @@ src/tests/
 ├── AlertModal.test.jsx                → Modal de alerta genérico
 ├── AppModal.test.jsx                  → Modal genérico reutilizable
 ├── AuthCodeForm.test.jsx              → Formulario de código de activación de cuenta
-├── AuthContext.test.jsx               → AuthProvider: login, logout, persistencia en localStorage
+├── AuthContext.test.jsx               → AuthProvider: carga con /me, login, logout
 ├── ConfirmModal.test.jsx              → Modal de confirmación de acciones
 ├── CreateTicketForm.test.jsx          → Formulario de creación de ticket (unit)
 ├── EnumChip.test.jsx                  → Chip de enum (estado y prioridad de ticket)
@@ -221,12 +221,12 @@ src/tests/
 ├── LabelChip.test.jsx                 → Chip de etiqueta con color dinámico
 ├── LoginForm.test.jsx                 → Formulario de login (unit)
 ├── Navbar.test.jsx                    → Barra de navegación lateral (unit)
-├── ProtectedRoute.test.jsx            → Redirección sin token (unit)
+├── ProtectedRoute.test.jsx            → Redirección sin usuario y estado de carga (unit)
 ├── RoleRoute.test.jsx                 → Restricción por rol (unit)
 ├── StatCards.test.jsx                 → Tarjetas de estadísticas por estado de ticket
 ├── UserAvatar.test.jsx                → Avatar con iniciales de usuario
 ├── Utils.test.jsx                     → Utilidades: formatDate, formatTime, getInitials, getContrastText
-├── api.test.js                        → Instancia Axios: inyección de Bearer token e interceptor 401
+├── api.test.js                        → Instancia Axios: cookie, cabecera CSRF e interceptor 401
 ├── jsdom.test.js                      → Verificación del entorno JSDOM (setup de Vitest)
 │
 └── integration/                       → Tests de integración (componentes reales + MSW + AuthProvider real)
@@ -299,14 +299,14 @@ npm run test:coverage   # Informe de cobertura
 
 ### Tests de integración
 
-Los tests de integración montan componentes reales junto con el `AuthProvider` auténtico (que lee de `localStorage`), `MemoryRouter` de React Router y **MSW** (`msw/node`) para interceptar las peticiones a la API sin necesitar el backend. Verifican flujos completos de usuario, incluyendo navegación entre rutas y efectos secundarios en `localStorage`.
+Los tests de integración montan componentes reales junto con el `AuthProvider` auténtico (que lee el usuario de `/me`), `MemoryRouter` de React Router y **MSW** (`msw/node`) para interceptar las peticiones a la API (incluidas `/me`, `/csrf` y `/logout`) sin necesitar el backend. Verifican flujos completos de usuario, incluyendo navegación entre rutas y la cabecera CSRF.
 
 | Archivo                                         | Qué verifica                                                                                                                                                              |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `LoginFlow.integration.test.jsx`                | Login ADMIN navega a `/all-tickets` y persiste token y datos de usuario en `localStorage`; EMPLOYEE navega a `/my-tickets`; credenciales incorrectas muestran error y no navegan; error 500 muestra mensaje genérico |
-| `AuthProtection.integration.test.jsx`           | Sin token en `localStorage`, `ProtectedRoute` redirige a `/login`; con token muestra el contenido protegido; `RoleRoute` con rol ADMIN permite el acceso; con rol EMPLOYEE redirige a `/my-tickets` |
+| `LoginFlow.integration.test.jsx`                | Login ADMIN navega a `/all-tickets` sin guardar token ni usuario en `localStorage`; EMPLOYEE navega a `/my-tickets`; credenciales incorrectas muestran error y no navegan; error 500 muestra mensaje genérico |
+| `AuthProtection.integration.test.jsx`           | Si `/me` devuelve 401, `ProtectedRoute` redirige a `/login`; con sesión válida muestra el contenido protegido y mientras `/me` está pendiente no muestra nada; `RoleRoute` con rol ADMIN permite el acceso; con rol EMPLOYEE redirige a `/my-tickets` |
 | `CreateTicketFlow.integration.test.jsx`         | Las etiquetas activas se cargan desde la API y se muestran en el selector; el formulario completo enviado correctamente navega a `/my-tickets`; si la API devuelve 500, el formulario no navega |
-| `NavbarAuth.integration.test.jsx`               | EMPLOYEE ve sus ítems (Mis tickets, Nuevo ticket) y no los exclusivos de admin; ADMIN ve Todos los tickets, Usuarios y Etiquetas y no el botón Nuevo ticket; el logout limpia token y usuario de `localStorage` |
+| `NavbarAuth.integration.test.jsx`               | EMPLOYEE ve sus ítems (Mis tickets, Nuevo ticket) y no los exclusivos de admin; ADMIN ve Todos los tickets, Usuarios y Etiquetas y no el botón Nuevo ticket; el logout envía `POST /api/auth/logout` con la cabecera CSRF y lleva a `/login`, incluso si el servidor falla |
 
 ---
 
@@ -391,13 +391,13 @@ Para desplegarlo manualmente en su lugar:
 
 El frontend se comunica con la API REST mediante **Axios**. La URL base se configura mediante `VITE_API_URL`.
 
-Los tokens JWT se inyectan automáticamente en cada petición mediante un **interceptor de request** en `api.js`. Ante una respuesta `401`, el interceptor cierra la sesión del usuario y redirige a `/login`.
+La sesión viaja en una cookie HttpOnly (`withCredentials: true`) y un **interceptor de request** en `api.js` añade la cabecera `X-CSRF-TOKEN` a las peticiones POST, PUT, PATCH y DELETE. Ante una respuesta `401` (salvo en `/login` y `/api/auth/me`), el interceptor redirige a `/login`.
 
-Todas las funciones de servicio usan `async/await` y devuelven el cuerpo de la respuesta (nunca la respuesta de Axios). Las listas paginadas devuelven el array `content` (excepto `getMyTickets`, `getAssignedTickets` y `getAllTickets`, que reciben un objeto de parámetros y devuelven la página completa con `totalElements`), y `authService.login` devuelve `{ token, user }`.
+Todas las funciones de servicio usan `async/await` y devuelven el cuerpo de la respuesta (nunca la respuesta de Axios). Las listas paginadas devuelven el array `content` (excepto `getMyTickets`, `getAssignedTickets` y `getAllTickets`, que reciben un objeto de parámetros y devuelven la página completa con `totalElements`), y `authService.login` devuelve `{ user }`.
 
 | Servicio                  | Descripción                                                                               |
 | ------------------------- | ----------------------------------------------------------------------------------------- |
-| `authService.js`          | Login                                                                                     |
+| `authService.js`          | Login, usuario actual (`/me`), logout, activación y restablecimiento de contraseña        |
 | `ticketService.js`        | CRUD completo de tickets + acciones (asignar, cerrar, reabrir, etiquetas); cada cambio envía la `version` cargada y un 409 significa que el ticket ha cambiado |
 | `ticketMessageService.js` | Mensajes de un ticket                                                                     |
 | `labelService.js`         | CRUD etiquetas                                                                            |
@@ -412,11 +412,13 @@ Todas las funciones de servicio usan `async/await` y devuelven el cuerpo de la r
 
 El estado de autenticación se gestiona con un **React Context** (`AuthContext`):
 
-- Al hacer login, el token JWT y los datos del usuario (`id`, `name`, `email`, `roles`) se almacenan en `localStorage` y en el contexto.
+- La sesión vive en una cookie HttpOnly que pone el backend en `POST /login`; el frontend nunca la lee (`withCredentials: true`). No se guarda ningún token ni usuario en `localStorage`.
+- Al cargar la app, el contexto llama a `GET /api/auth/me` para obtener el usuario (`id`, `name`, `email`, `roles`); mientras responde, las rutas protegidas no muestran nada ni redirigen.
 - `ProtectedRoute` redirige a los usuarios no autenticados a `/login`.
 - `RoleRoute` restringe el acceso a las páginas exclusivas de ADMIN (usuarios, etiquetas, todos los tickets, tickets asignados).
 - `Navbar` adapta sus ítems de menú en función del rol del usuario.
-- `api.js` refresca el token automáticamente desde las cabeceras de respuesta y gestiona el logout ante un `401`.
+- `api.js` envía `X-CSRF-TOKEN` (obtenido de `GET /api/auth/csrf` y guardado solo en memoria) en cada POST, PUT, PATCH y DELETE, salvo login, activación y restablecimiento de contraseña, y redirige a `/login` ante un `401`.
+- El logout llama a `POST /api/auth/logout` y limpia el usuario local aunque la llamada falle; en ese caso se muestra un aviso de que la sesión del servidor puede seguir activa, con un botón para reintentar.
 
 ---
 

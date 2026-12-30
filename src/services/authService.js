@@ -1,17 +1,30 @@
-import { api } from "./api";
+import { api, resetCsrfToken } from "./api";
+
+const toUser = (body) => ({
+  id: body.userId,
+  name: body.name,
+  email: body.email,
+  roles: body.roles,
+});
 
 export const login = async (credentials) => {
   const res = await api.post("/login", credentials);
-  const body = res.data;
-  return {
-    token: res.headers["authorization"]?.replace(/^Bearer\s+/i, ""),
-    user: {
-      id: body.userId,
-      name: body.name,
-      email: body.email,
-      roles: body.roles,
-    },
-  };
+  // A new session needs a new CSRF value: it is fetched again on the next unsafe request.
+  resetCsrfToken();
+  return { user: toUser(res.data) };
+};
+
+export const fetchCurrentUser = async () => {
+  const res = await api.get("/api/auth/me");
+  return toUser(res.data);
+};
+
+export const logout = async () => {
+  try {
+    await api.post("/api/auth/logout");
+  } finally {
+    resetCsrfToken();
+  }
 };
 
 export const activateAccount = async (data) => {

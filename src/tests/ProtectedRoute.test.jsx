@@ -20,30 +20,38 @@ const renderWithRouter = (ui, { initialEntries = ["/"] } = {}) =>
     </MemoryRouter>,
   );
 
+const page = (
+  <ProtectedRoute>
+    <div>Contenido protegido</div>
+  </ProtectedRoute>
+);
+
 describe("ProtectedRoute", () => {
-  it("redirige a /login si no hay token", () => {
-    useAuth.mockReturnValue({ token: null });
-
-    renderWithRouter(
-      <ProtectedRoute>
-        <div>Contenido protegido</div>
-      </ProtectedRoute>,
-    );
-
+  it("redirige a /login si no hay usuario", () => {
+    useAuth.mockReturnValue({ user: null, loading: false });
+    renderWithRouter(page);
     expect(screen.getByText("Página Login")).toBeInTheDocument();
     expect(screen.queryByText("Contenido protegido")).not.toBeInTheDocument();
   });
 
-  it("renderiza los children si hay token", () => {
-    useAuth.mockReturnValue({ token: "fake-token" });
-
-    renderWithRouter(
-      <ProtectedRoute>
-        <div>Contenido protegido</div>
-      </ProtectedRoute>,
-    );
-
+  it("renderiza los children si hay usuario", () => {
+    useAuth.mockReturnValue({ user: { id: 1, name: "Ana", roles: [] }, loading: false });
+    renderWithRouter(page);
     expect(screen.getByText("Contenido protegido")).toBeInTheDocument();
+    expect(screen.queryByText("Página Login")).not.toBeInTheDocument();
+  });
+
+  it("no usa token: un token sin usuario no da acceso", () => {
+    useAuth.mockReturnValue({ token: "fake-token", user: null, loading: false });
+    renderWithRouter(page);
+    expect(screen.getByText("Página Login")).toBeInTheDocument();
+    expect(screen.queryByText("Contenido protegido")).not.toBeInTheDocument();
+  });
+
+  it("mientras carga no muestra ni la página ni redirige", () => {
+    useAuth.mockReturnValue({ user: null, loading: true });
+    renderWithRouter(page);
+    expect(screen.queryByText("Contenido protegido")).not.toBeInTheDocument();
     expect(screen.queryByText("Página Login")).not.toBeInTheDocument();
   });
 });
