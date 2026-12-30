@@ -53,6 +53,19 @@ flowchart LR
     B -->|SMTP| M["Mailpit<br/>:8025"]
 ```
 
+The app is a single-page application organised by role of the file: `pages/` (screens) → `components/` (UI) → `hooks/` (reusable logic) → `services/` (API calls through one Axios instance).
+
+### Design decisions
+
+| Decision | Why | Trade-off |
+| --- | --- | --- |
+| Single-page app (React + Vite), separate from the API | Fluid navigation for an internal tool that needs no search engine ranking; front and back evolve independently | The whole app is JavaScript, and two repositories must stay in step |
+| One Axios instance | Cookie, CSRF header and expired sessions are handled in one place | Every call depends on that configuration |
+| React Context for authentication only, local state elsewhere | Little global data, so no Redux to set up and learn | No shared cache: screens fetch their data again |
+| Material UI with one theme | Consistent, accessible components and responsive layout without writing them all | Heavier bundle and a Material look to work against |
+| Routes guarded by role | Each user only sees their own screens | It is only comfort: the real permission check is in the API |
+| Notifications by polling every 60 s | Much simpler than WebSockets | A notification can arrive up to a minute late |
+
 ## Tech stack
 
 React 19 · Vite 8 · Material UI · React Router 7 · Axios · Vitest · Testing Library · MSW · Docker + nginx
