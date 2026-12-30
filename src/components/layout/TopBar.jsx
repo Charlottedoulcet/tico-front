@@ -115,6 +115,7 @@ const TopBar = ({ breadcrumbs = [] }) => {
       <Box>
         <IconButton 
           onClick={handleClick} 
+          aria-label={unreadCount > 0 ? `Notificaciones, ${unreadCount} sin leer` : "Notificaciones"}
           aria-controls={open ? 'notifications-menu' : undefined} 
           aria-haspopup="true" 
           aria-expanded={open ? 'true' : undefined}

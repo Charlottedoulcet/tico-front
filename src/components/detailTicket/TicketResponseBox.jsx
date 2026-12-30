@@ -68,6 +68,7 @@ const TicketResponseBox = ({ ticket, onMessageSent }) => {
         fullWidth
         multiline
         rows={4}
+        slotProps={{ htmlInput: { "aria-label": "Respuesta al ticket" } }}
         placeholder={isClosed ? "Conversación finalizada" : "Escribe una respuesta..."}
         value={text}
         onChange={(e) => setText(e.target.value)}

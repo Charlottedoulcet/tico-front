@@ -40,7 +40,7 @@ const AppModal = ({
             <Typography variant="h2" component="span"sx={{ color: 'text.primary' }}> 
                 {title}
             </Typography>
-            <IconButton onClick={onClose} size="small" sx={{ color: 'text.subtle' }}>
+            <IconButton onClick={onClose} aria-label="Cerrar" size="small" sx={{ color: 'text.subtle' }}>
                 <CloseIcon fontSize="small" />
             </IconButton>
         </DialogTitle>

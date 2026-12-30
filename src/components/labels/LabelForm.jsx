@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Box, Typography, Popover, FormHelperText, TextField } from "@mui/material";
+import { Box, ButtonBase, Typography, Popover, FormHelperText, TextField } from "@mui/material";
 import { HexColorPicker } from "react-colorful";
 
 const LabelForm = ({ name, setName, color, setColor, error }) => {
@@ -13,6 +13,7 @@ const LabelForm = ({ name, setName, color, setColor, error }) => {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 error={!!error && !name}
+                slotProps={{ htmlInput: { "aria-describedby": error ? "label-form-error" : undefined } }}
                 size="small"
             />
 
@@ -22,16 +23,10 @@ const LabelForm = ({ name, setName, color, setColor, error }) => {
                 </Typography>
 
                 <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-                    <Box
-                        role="button"
-                        tabIndex={0}
+                    <ButtonBase
+                        type="button"
+                        aria-label={`Elegir color de etiqueta, ${color.toUpperCase()}`}
                         onClick={(e) => setAnchorEl(e.currentTarget)}
-                        onKeyDown={(e) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                                e.preventDefault();
-                                setAnchorEl(e.currentTarget);
-                            }
-                        }}
                         sx={{
                             width: 40, height: 40,
                             bgcolor: color,
@@ -60,12 +55,12 @@ const LabelForm = ({ name, setName, color, setColor, error }) => {
                     transformOrigin={{ vertical: "top", horizontal: "left" }}
                 >
                     <Box sx={{ p: 2 }}>
-                        <HexColorPicker color={color} onChange={setColor} />
+                        <HexColorPicker color={color} onChange={setColor} aria-label="Selector de color de etiqueta" />
                     </Box>
                 </Popover>
 
                 {error && (
-                    <FormHelperText error sx={{ mt: 1 }}>
+                    <FormHelperText id="label-form-error" error sx={{ mt: 1 }}>
                         {error}
                     </FormHelperText>
                 )}

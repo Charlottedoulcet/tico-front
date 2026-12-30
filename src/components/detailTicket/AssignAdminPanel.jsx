@@ -51,11 +51,12 @@ const AssignAdminPanel = ({ ticket, onRefresh }) => {
     return (
         <>
             <Paper elevation={0} sx={{ p: 2, borderRadius: 3, bgcolor: "background.paper", border: "1px solid", borderColor: "border.soft" }}>
-                <Typography variant="caption" sx={{ fontWeight: 700, color: "text.secondary", display: "block", mb: 1.5 }}>
+                <Typography id="assign-admin-label" variant="caption" sx={{ fontWeight: 700, color: "text.secondary", display: "block", mb: 1.5 }}>
                     ASIGNAR ADMINISTRADOR
                 </Typography>
                 <TextField
                     select fullWidth size="small"
+                    slotProps={{ select: { SelectDisplayProps: { "aria-labelledby": "assign-admin-label", "aria-describedby": adminsError ? "assign-admin-error" : undefined } }, formHelperText: { id: "assign-admin-error" } }}
                     value={assignedToId}
                     disabled={adminsError}
                     error={adminsError}
