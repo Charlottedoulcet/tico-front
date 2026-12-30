@@ -215,4 +215,25 @@ describe("ForgotPasswordModal", () => {
       expect(requestPasswordReset).toHaveBeenCalledWith("ana@cohispania.com");
     });
   });
+
+  it("el diálogo ocupa el ancho disponible con un máximo de 400px y deja margen lateral", () => {
+    renderModal();
+    const paper = screen.getByRole("dialog").closest(".MuiDialog-paper");
+    // The paper's own emotion class is the one that sets the sx overrides.
+    const own = [...paper.classList].find((c) => /^css-.*-MuiDialog-paper$/.test(c));
+    const decl = (prop) => {
+      let value;
+      for (const sheet of document.styleSheets) {
+        for (const rule of sheet.cssRules) {
+          if (rule.selectorText === `.${own}` && rule.style.getPropertyValue(prop)) {
+            value = rule.style.getPropertyValue(prop);
+          }
+        }
+      }
+      return value;
+    };
+    expect(decl("width")).toBe("100%");
+    expect(decl("max-width")).toBe("400px");
+    expect(parseFloat(decl("margin"))).toBeGreaterThan(0);
+  });
 });

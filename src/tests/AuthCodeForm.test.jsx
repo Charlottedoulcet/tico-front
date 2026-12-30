@@ -202,4 +202,12 @@ describe("AuthCodeForm", () => {
         await waitFor(() => expect(mockResendFn).toHaveBeenCalledTimes(2));
         expect(await screen.findByText("Te hemos enviado un nuevo código.")).toBeInTheDocument();
     });
+
+    it("la tarjeta ocupa el ancho disponible con un máximo de 420px", () => {
+        const { container } = renderForm();
+        const form = container.querySelector("form");
+        const style = getComputedStyle(form);
+        expect(style.width).toBe("100%");
+        expect(style.maxWidth).toBe("420px");
+    });
 });
