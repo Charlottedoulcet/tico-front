@@ -10,6 +10,7 @@ export default function AuthPageLayout({ children }) {
         bgcolor: "secondary.dark",
         display: "flex",
         flexDirection: "column",
+        boxSizing: "border-box",
         p: { xs: 2, md: 5 },
       }}
     >
@@ -21,6 +22,7 @@ export default function AuthPageLayout({ children }) {
         component="section"
         sx={{
           flex: 1,
+          minWidth: 0,
           display: "flex",
           alignItems: "center",
           justifyContent: "center",

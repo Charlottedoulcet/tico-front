@@ -63,7 +63,7 @@ export default function ProtectedLayout() {
       <Box component="main" sx={{ flex: 1, display: "flex", flexDirection: "column", mt: { xs: 8, md: 0 } }}>
         <TopBar breadcrumbs={currentBreadcrumbs} />
       
-        <Box sx={{ flex: 1, p: 3, overflow: "auto", mt: { xs: 8, md: 0 } }}>
+        <Box sx={{ flex: 1, p: 3, overflow: "auto" }}>
           <Outlet />
         </Box>
       </Box>

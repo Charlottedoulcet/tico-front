@@ -559,3 +559,62 @@ describe("DetailTicketPage envía la versión cargada y avisa de los conflictos"
     expect(screen.queryByText(CONFLICT)).not.toBeInTheDocument();
   });
 });
+
+// jsdom does not evaluate media queries, so read the emotion rules by hand.
+const ruleValue = (el, prop, inMd) => {
+  const classes = [...el.classList];
+  let found;
+  const visit = (rules, media) => {
+    for (const rule of rules) {
+      if (rule.media) {
+        const text = rule.media.mediaText;
+        visit(rule.cssRules, /min-width:\s*900px/.test(text) ? "md" : /min-width:\s*0(px)?\)/.test(text) ? null : "other");
+      } else if (rule.selectorText && rule.style && media === (inMd ? "md" : null)) {
+        const hit = classes.some((c) => rule.selectorText.split(",").some((s) => s.trim() === `.${c}`));
+        const v = rule.style.getPropertyValue(prop);
+        if (hit && v) found = v;
+      }
+    }
+  };
+  for (const sheet of document.styleSheets) visit(sheet.cssRules, null);
+  return found;
+};
+
+describe("DetailTicketPage maquetación", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useAuth.mockReturnValue({ user: admin });
+    ticketService.getTicketById.mockImplementation((id) => Promise.resolve(TICKETS[id]));
+    ticketMessageService.getMessagesByTicketId.mockImplementation((id) => Promise.resolve(MESSAGES[id]));
+  });
+
+  const columns = async () => {
+    renderPage();
+    let node = (await screen.findByPlaceholderText("Escribe una respuesta...")).parentElement;
+    while (node && ruleValue(node.parentElement, "gap", false) === undefined) node = node.parentElement;
+    return { container: node.parentElement, left: node, right: node.nextElementSibling };
+  };
+
+  it("en escritorio las dos columnas y el hueco caben en el 100%", async () => {
+    const { container, left, right } = await columns();
+    expect(ruleValue(container, "gap", false)).toBe("32px");
+    const flexOf = (el) => ruleValue(el, "flex", true) ?? ruleValue(el, "flex-basis", true) ?? "";
+    const leftFlex = flexOf(left);
+    const rightFlex = flexOf(right);
+    const leftGrows = /^1\b/.test(leftFlex);
+    const bothCalc = leftFlex.includes("calc(") && rightFlex.includes("calc(");
+    const pct = (f) => parseFloat((f.match(/([\d.]+)%/) || [0, 0])[1]);
+    const fitsWithGap = leftGrows || bothCalc || pct(leftFlex) + pct(rightFlex) < 100;
+    expect(fitsWithGap).toBe(true);
+    expect(right.textContent).toMatch(/Prioridad|Estado|Asignado/i);
+  });
+
+  it("en móvil la columna principal va encima de la barra lateral", async () => {
+    const { container, left, right } = await columns();
+    expect(ruleValue(container, "flex-direction", false)).toBe("column");
+    expect(ruleValue(container, "flex-direction", true)).toBe("row");
+    expect(left.compareDocumentPosition(right) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(ruleValue(left, "order", false)).toBeUndefined();
+    expect(ruleValue(left, "min-width", false)).toBe("0px");
+  });
+});
