@@ -43,7 +43,7 @@ const TicketDescription = ({ description, createdAt }) => {
       <Box sx={{ p: 2,  backgroundColor: "background.paper" }}>
         <Typography
           variant="body1"
-          sx={{ whiteSpace: "pre-line", color: "text.mid" }}
+          sx={{ whiteSpace: "pre-line", overflowWrap: "anywhere", color: "text.mid" }}
         >
           {description}
         </Typography>

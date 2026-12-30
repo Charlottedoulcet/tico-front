@@ -199,12 +199,12 @@ const TopBar = ({ breadcrumbs = [] }) => {
         display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", py: 1.5, 
         px: 4, bgcolor: "background.paper", borderBottom: "1px solid", borderColor: "border.soft"}}
     >
-      <Breadcrumbs aria-label="breadcrumb">
+      <Breadcrumbs aria-label="breadcrumb" sx={{ minWidth: 0, overflowWrap: "anywhere" }}>
         {breadcrumbs.map((crumb, index) => (
           <BreadcrumbItem key={index} crumb={crumb} isLast={index === breadcrumbs.length - 1} />
         ))}
       </Breadcrumbs>
-      <Box>
+      <Box sx={{ flexShrink: 0 }}>
         <IconButton 
           onClick={handleClick} 
           aria-label={unreadCount > 0 ? `Notificaciones, ${unreadCount} sin leer` : "Notificaciones"}
@@ -227,7 +227,7 @@ const TopBar = ({ breadcrumbs = [] }) => {
             elevation: 3, onScroll: handleScroll,
             // MUI Menu closes on Tab, which would make the "Marcar todo" button unreachable.
             onKeyDownCapture: (e) => { if (e.key === "Tab") e.stopPropagation(); },
-            sx: { mt: 1.5, minWidth: 300, maxWidth: 450, maxHeight: 400, overflowY: "auto", borderRadius: 2 }
+            sx: { mt: 1.5, minWidth: 300, maxWidth: "min(450px, calc(100vw - 32px))", maxHeight: 400, overflowY: "auto", borderRadius: 2 }
           }}}
           transformOrigin={{ horizontal: 'right', vertical: 'top' }}
           anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
@@ -254,9 +254,9 @@ const TopBar = ({ breadcrumbs = [] }) => {
           {notifications.length > 0 ? (
             notifications.map((notif) => (
               <MenuItem key={notif.id}  onClick={() => handleReadAndGo(notif)} sx={{ py: 1.5, borderBottom: '1px solid', borderColor: 'border.soft'}}>
-                <Box sx={{ width: '100%', overflow: 'hidden' }}>
+                <Box sx={{ width: '100%', overflow: 'hidden', minWidth: 0 }}>
                   <Typography variant="body2" sx={{ fontWeight: notif.read ? 400 : 700, color: notif.read ? 'text.secondary' : 'text.primary' ,
-                    whiteSpace: 'normal',  display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', textOverflow: 'ellipsis'
+                    whiteSpace: 'normal', overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', textOverflow: 'ellipsis'
                   }}>
                     {notif.content}
                   </Typography>

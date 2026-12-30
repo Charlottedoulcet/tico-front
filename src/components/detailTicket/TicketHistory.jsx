@@ -101,7 +101,7 @@ const TicketHistory = ({ ticketId, refreshTrigger }) => {
         <Stack spacing={3}>
           {messages.map((item) => (
             <Box key={item.id}>
-              <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5 }}>
+              <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5, minWidth: 0 }}>
                 <UserAvatar 
                   name={typeof item.authorName === 'object' ? item.authorName.name : item.authorName} 
                   role={item.authorRole} 
@@ -110,7 +110,9 @@ const TicketHistory = ({ ticketId, refreshTrigger }) => {
                   variant="body2"
                   sx={{ 
                     fontWeight: 800, 
-                    color: "text.primary" 
+                    color: "text.primary", 
+                    overflowWrap: "anywhere", 
+                    minWidth: 0 
                   }}
                 >
                   {typeof item.authorName === 'object' 
@@ -123,7 +125,7 @@ const TicketHistory = ({ ticketId, refreshTrigger }) => {
                 </Typography>
               </Box>
 
-              <Typography variant="body2" sx={{ mt: 1, whiteSpace: "pre-line", pl: 6, py:1 }}>
+              <Typography variant="body2" sx={{ mt: 1, whiteSpace: "pre-line", overflowWrap: "anywhere", pl: 6, py:1 }}>
                 {item.content}
               </Typography>
               
