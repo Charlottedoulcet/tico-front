@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, afterAll } from "vitest";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { api } from "../services/api.js";
+import { api, resetCsrfToken } from "../services/api.js";
 import * as authService from "../services/authService.js";
 
 const BASE = "http://localhost:8080";
@@ -10,12 +10,15 @@ const USER_BODY = { userId: 1, name: "Ana", email: "ana@test.com", roles: ["ROLE
 let csrfValue;
 let csrfCalls;
 let seen;
+let csrfGate = null;
 
 const server = setupServer(
-  http.get(`${BASE}/api/auth/csrf`, ({ request }) => {
+  http.get(`${BASE}/api/auth/csrf`, async ({ request }) => {
     csrfCalls += 1;
     seen.push(request);
-    return HttpResponse.json({ token: csrfValue, headerName: "X-CSRF-TOKEN" });
+    const value = csrfValue;
+    if (csrfGate) await csrfGate;
+    return HttpResponse.json({ token: value, headerName: "X-CSRF-TOKEN" });
   }),
   http.all(`${BASE}/api/*`, ({ request }) => {
     seen.push(request);
@@ -38,11 +41,32 @@ describe("api.js: cookie de sesión y CSRF", () => {
     csrfValue = "csrf-1";
     csrfCalls = 0;
     seen = [];
+    csrfGate = null;
+    resetCsrfToken();
     localStorage.clear();
   });
 
   afterEach(() => {
     server.resetHandlers();
+  });
+
+  it("un /csrf que estaba en vuelo durante un login no deja su valor antiguo en caché", async () => {
+    let release;
+    csrfGate = new Promise((resolve) => {
+      release = resolve;
+    });
+    const firstWrite = api.post("/api/tickets", {});
+    await vi.waitFor(() => expect(csrfCalls).toBe(1));
+
+    csrfValue = "csrf-2";
+    csrfGate = null;
+    await authService.login({ email: "a@b.c", password: "x" });
+    release();
+    await firstWrite;
+
+    await api.post("/api/tickets", {});
+    expect(csrfCalls).toBe(2);
+    expect(lastTo("POST", "/api/tickets").headers.get("x-csrf-token")).toBe("csrf-2");
   });
 
   it("ninguna petición lleva Authorization, aunque haya un token antiguo en localStorage, y se envían con credenciales", async () => {

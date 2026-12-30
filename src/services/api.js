@@ -10,23 +10,28 @@ export const api = axios.create({
 // request and dropped after login/logout, so the next unsafe request fetches a fresh one.
 let csrfToken = null;
 let csrfPending = null;
+// Bumped on every reset, so a /csrf response that started before it is not cached.
+let csrfGeneration = 0;
 
 export const resetCsrfToken = () => {
   csrfToken = null;
   csrfPending = null;
+  csrfGeneration += 1;
 };
 
 const loadCsrfToken = () => {
   if (!csrfPending) {
-    csrfPending = api
+    const generation = csrfGeneration;
+    const pending = api
       .get("/api/auth/csrf")
       .then((res) => {
-        csrfToken = res.data.token;
-        return csrfToken;
+        if (generation === csrfGeneration) csrfToken = res.data.token;
+        return res.data.token;
       })
       .finally(() => {
-        csrfPending = null;
+        if (csrfPending === pending) csrfPending = null;
       });
+    csrfPending = pending;
   }
   return csrfPending;
 };

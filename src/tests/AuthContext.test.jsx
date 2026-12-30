@@ -77,6 +77,42 @@ describe("AuthContext", () => {
     expect(screen.getByTestId("user").textContent).toBe("null");
   });
 
+  it("elimina el token y el usuario antiguos de localStorage al iniciar", async () => {
+    localStorage.setItem("token", "viejo");
+    localStorage.setItem("user", JSON.stringify({ id: 2 }));
+    renderWithProvider();
+    await settled();
+    expect(localStorage.getItem("token")).toBeNull();
+    expect(localStorage.getItem("user")).toBeNull();
+  });
+
+  it("un /me pendiente que devuelve 401 no borra a un usuario que ya hizo login", async () => {
+    let rejectMe;
+    authService.fetchCurrentUser.mockReturnValue(new Promise((_, reject) => (rejectMe = reject)));
+    renderWithProvider();
+
+    await act(async () => {
+      screen.getByText("login").click();
+    });
+    await act(async () => rejectMe({ response: { status: 401 } }));
+
+    expect(screen.getByTestId("user").textContent).toBe("Ana");
+    expect(screen.getByTestId("loading").textContent).toBe("false");
+  });
+
+  it("un /me pendiente que responde con otro usuario no sustituye al del login", async () => {
+    let resolveMe;
+    authService.fetchCurrentUser.mockReturnValue(new Promise((r) => (resolveMe = r)));
+    renderWithProvider();
+
+    await act(async () => {
+      screen.getByText("login").click();
+    });
+    await act(async () => resolveMe({ id: 9, name: "Otro", email: "o@test.com", roles: [] }));
+
+    expect(screen.getByTestId("user").textContent).toBe("Ana");
+  });
+
   it("no expone token en el contexto", async () => {
     renderWithProvider();
     await settled();
