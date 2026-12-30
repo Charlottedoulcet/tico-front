@@ -60,6 +60,8 @@ const CSRF_EXEMPT = ["/login", "/api/activation/", "/api/auth/password/"];
 
 api.interceptors.request.use(async (config) => {
   const url = config.url ?? "";
+  // Remember which session this request belongs to (a /csrf request already carries it).
+  config.csrfGeneration ??= csrfGeneration;
   const needsCsrf = UNSAFE_METHODS.includes((config.method ?? "get").toLowerCase()) && !CSRF_EXEMPT.some((prefix) => url.startsWith(prefix));
   if (needsCsrf) {
     config.headers["X-CSRF-TOKEN"] = await getCsrfToken();
@@ -71,10 +73,6 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (axios.isCancel(error)) return Promise.reject(error);
-    // A late answer of an old session's /csrf must not redirect the user who just logged in.
-    const generation = error.config?.csrfGeneration;
-    if (generation !== undefined && generation !== csrfGeneration) return Promise.reject(error);
-
     const serverMessage = error.response?.data?.mensaje || "Ocurrió un error inesperado";
     error.friendlyMessage = serverMessage;
 
@@ -87,11 +85,19 @@ api.interceptors.response.use(
       return Promise.reject(error);
     }
 
+    // A late answer of an old session (any request, including /csrf) must not redirect the user who just logged in.
+    // It still carries its friendlyMessage, so the page that made the request can show it.
+    const generation = error.config?.csrfGeneration;
+    if (generation !== undefined && generation !== csrfGeneration) return Promise.reject(error);
+
     const isLoginRequest = error.config?.url?.includes("/login");
     // /me answers 401 when there is no session: that is a normal state, not a reason to redirect.
     const isMeRequest = error.config?.url?.includes("/api/auth/me");
-    if (error.response?.status === 401 && !isLoginRequest && !isMeRequest) {
-      window.location.href = "/login";
+    // Public pages and their endpoints must not be interrupted by an old session cookie.
+    const isPublicPage = ["/activation", "/reset-password"].includes(window.location.pathname);
+    const isPublicRequest = CSRF_EXEMPT.some((prefix) => (error.config?.url ?? "").startsWith(prefix));
+    if (error.response?.status === 401 && !isLoginRequest && !isMeRequest && !isPublicPage && !isPublicRequest) {
+      window.location.href = "/login?expired=1";
     }
     // Un 403 no siempre significa que la sesión o el rol hayan caducado: el
     // backend también lo usa para reglas de negocio puntuales (p. ej. "no

@@ -213,20 +213,21 @@ src/tests/
 ├── AlertModal.test.jsx                → Modal de alerta genérico
 ├── AppModal.test.jsx                  → Modal genérico reutilizable
 ├── AuthCodeForm.test.jsx              → Formulario de código de activación de cuenta
-├── AuthContext.test.jsx               → AuthProvider: carga con /me, login, logout
+├── AuthContext.test.jsx               → AuthProvider: carga con /me, login, logout y logout entre pestañas
 ├── ConfirmModal.test.jsx              → Modal de confirmación de acciones
 ├── CreateTicketForm.test.jsx          → Formulario de creación de ticket (unit)
 ├── EnumChip.test.jsx                  → Chip de enum (estado y prioridad de ticket)
 ├── ForgotPasswordModal.test.jsx       → Modal de recuperación de contraseña
 ├── LabelChip.test.jsx                 → Chip de etiqueta con color dinámico
 ├── LoginForm.test.jsx                 → Formulario de login (unit)
+├── LoginPage.test.jsx                 → Aviso «Tu sesión ha caducado.» en /login?expired=1
 ├── Navbar.test.jsx                    → Barra de navegación lateral (unit)
 ├── ProtectedRoute.test.jsx            → Redirección sin usuario y estado de carga (unit)
 ├── RoleRoute.test.jsx                 → Restricción por rol (unit)
 ├── StatCards.test.jsx                 → Tarjetas de estadísticas por estado de ticket
 ├── UserAvatar.test.jsx                → Avatar con iniciales de usuario
 ├── Utils.test.jsx                     → Utilidades: formatDate, formatTime, getInitials, getContrastText
-├── api.test.js                        → Instancia Axios: cookie, cabecera CSRF e interceptor 401
+├── api.test.js                        → Instancia Axios: cookie, cabecera CSRF e interceptor 401 (`expired=1`, páginas públicas)
 ├── jsdom.test.js                      → Verificación del entorno JSDOM (setup de Vitest)
 │
 └── integration/                       → Tests de integración (componentes reales + MSW + AuthProvider real)
@@ -397,7 +398,7 @@ para recargar.
 
 El frontend se comunica con la API REST mediante **Axios**. La URL base se configura mediante `VITE_API_URL`.
 
-La sesión viaja en una cookie HttpOnly (`withCredentials: true`) y un **interceptor de request** en `api.js` añade la cabecera `X-CSRF-TOKEN` a las peticiones POST, PUT, PATCH y DELETE. Ante una respuesta `401` (salvo en `/login` y `/api/auth/me`), el interceptor redirige a `/login`.
+La sesión viaja en una cookie HttpOnly (`withCredentials: true`) y un **interceptor de request** en `api.js` añade la cabecera `X-CSRF-TOKEN` a las peticiones POST, PUT, PATCH y DELETE. Ante una respuesta `401` (salvo en `/login` y `/api/auth/me`), el interceptor redirige a `/login?expired=1`, que muestra «Tu sesión ha caducado.»; no redirige en `/activation`, `/reset-password` ni en las peticiones a `/api/activation/` y `/api/auth/password/`. Un logout se propaga a las otras pestañas con un `BroadcastChannel`.
 
 Todas las funciones de servicio usan `async/await` y devuelven el cuerpo de la respuesta (nunca la respuesta de Axios). Las listas paginadas devuelven el array `content` (excepto `getMyTickets`, `getAssignedTickets` y `getAllTickets`, que reciben un objeto de parámetros y devuelven la página completa con `totalElements`), y `authService.login` devuelve `{ user }`.
 
@@ -423,7 +424,7 @@ El estado de autenticación se gestiona con un **React Context** (`AuthContext`)
 - `ProtectedRoute` redirige a los usuarios no autenticados a `/login`.
 - `RoleRoute` restringe el acceso a las páginas exclusivas de ADMIN (usuarios, etiquetas, todos los tickets, tickets asignados).
 - `Navbar` adapta sus ítems de menú en función del rol del usuario.
-- `api.js` envía `X-CSRF-TOKEN` (obtenido de `GET /api/auth/csrf` y guardado solo en memoria) en cada POST, PUT, PATCH y DELETE, salvo login, activación y restablecimiento de contraseña, y redirige a `/login` ante un `401`.
+- `api.js` envía `X-CSRF-TOKEN` (obtenido de `GET /api/auth/csrf` y guardado solo en memoria) en cada POST, PUT, PATCH y DELETE, salvo login, activación y restablecimiento de contraseña, y redirige a `/login?expired=1` ante un `401` (salvo en páginas públicas).
 - El logout llama a `POST /api/auth/logout` y limpia el usuario local aunque la llamada falle; en ese caso se muestra un aviso de que la sesión del servidor puede seguir activa, con un botón para reintentar.
 
 ---
