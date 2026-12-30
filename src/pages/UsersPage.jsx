@@ -7,6 +7,7 @@ import EditUserModal from "../components/users/EditUserModal";
 import DeactivateUserModal from "../components/users/DeactivateUserModal";
 import { useUsers } from "../hooks/useUsers";
 import LoadingScreen from "../components/common/LoadingScreen";
+import LoadError from "../components/common/LoadError";
 
 const UsersPage = () => {
     const {
@@ -14,6 +15,8 @@ const UsersPage = () => {
         inactiveUsers,
         loading,
         isSyncing,
+        error,
+        retry,
         createUser,
         updateAndToggleUser,
         deactivateUser,
@@ -28,20 +31,28 @@ const UsersPage = () => {
 
     const handleEditClick   = (user) => { setSelectedUser(user); setEditModalOpen(true); };
 
-    const handleNeedsReassign = (user) => {
+    const handleNeedsReassign = (user, pendingEdits) => {
         setEditModalOpen(false);
-        setUserToDeactivate(user);
+        setUserToDeactivate({ user: { ...user, ...pendingEdits }, pendingEdits });
         setDeactivateModalOpen(true);
     };
 
     const handleDeactivate = async (userId, reassignEmail) => {
         try {
-            await deactivateUser(userId, reassignEmail);
+            await deactivateUser(userId, reassignEmail, userToDeactivate?.pendingEdits);
         } catch (err) {
             handleError(err);
              throw err;
         }
     };
+
+    if (error && !loading) {
+        return (
+            <Box sx={{ p: 3 }}>
+                <LoadError onRetry={retry} />
+            </Box>
+        );
+    }
 
     return (
         <Box sx={{ p: 3 }}>
@@ -92,8 +103,7 @@ const UsersPage = () => {
                 open={deactivateModalOpen}
                 onClose={() => { setDeactivateModalOpen(false); setUserToDeactivate(null); }}
                 onDeactivate={handleDeactivate}
-                onError={handleError}
-                user={userToDeactivate}
+                user={userToDeactivate?.user ?? null}
             />
         </Box>
     

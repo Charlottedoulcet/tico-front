@@ -1,11 +1,16 @@
 import React, { useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link as RouterLink, useNavigate, useSearchParams } from "react-router-dom";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import TextField from "@mui/material/TextField";
 import Alert from "@mui/material/Alert";
+import Link from "@mui/material/Link";
 import CircularProgress from "@mui/material/CircularProgress";
 import CodeInputs from "./CodeInputs";
+
+const GENERIC_ERROR = "Ha ocurrido un error. Inténtalo de nuevo.";
+
+const getServerMessage = (err) => err?.response?.data?.mensaje || "";
 
 export default function AuthCodeForm({ title, buttonLabel, submitFn, resendFn, successPath }) {
   const navigate = useNavigate();
@@ -33,8 +38,8 @@ export default function AuthCodeForm({ title, buttonLabel, submitFn, resendFn, s
       await submitFn({ email, code: code.join(""), password, confirmPassword });
       navigate(successPath);
     } catch (err) {
-      const msg = err.response?.data?.message || "";
-      setError(msg || "Ha ocurrido un error. Inténtalo de nuevo.");
+      const msg = getServerMessage(err);
+      setError(msg || GENERIC_ERROR);
       if (msg.toLowerCase().includes("expirado")) {
         setCode(["", "", "", "", "", ""]);
       }
@@ -58,10 +63,23 @@ export default function AuthCodeForm({ title, buttonLabel, submitFn, resendFn, s
           return prev - 1;
         });
       }, 1000);
-    } catch {
-      setError("No se ha podido reenviar el código. Inténtalo más tarde.");
+    } catch (err) {
+      setError(getServerMessage(err) || GENERIC_ERROR);
     }
   };
+
+  if (!email) {
+    return (
+      <Box sx={{ width: "100%", maxWidth: 420 }}>
+        <Alert severity="warning" sx={{ mb: 2, fontSize: "13px" }}>
+          Falta el correo electrónico en el enlace, así que no podemos continuar. Vuelve al inicio de sesión e inténtalo de nuevo.
+        </Alert>
+        <Link component={RouterLink} to="/login" sx={{ fontSize: "13px" }}>
+          Volver al inicio de sesión
+        </Link>
+      </Box>
+    );
+  }
 
   return (
     <Box
@@ -70,8 +88,10 @@ export default function AuthCodeForm({ title, buttonLabel, submitFn, resendFn, s
       sx={{
         bgcolor: "background.paper",
         borderRadius: "14px",
-        width: "420px",
-        p: "36px 32px",
+        width: "100%",
+        maxWidth: 420,
+        boxSizing: "border-box",
+        p: { xs: "28px 20px", sm: "36px 32px" },
         boxShadow: "0 4px 24px rgba(0,0,0,0.08)",
         border: (t) => `1px solid ${t.palette.border.soft}`,
       }}
@@ -99,7 +119,7 @@ export default function AuthCodeForm({ title, buttonLabel, submitFn, resendFn, s
           {title}
         </Box>
         <Box component="p" sx={{ fontSize: "13px", color: "text.secondary", mt: "6px", lineHeight: 1.5 }}>
-          Introduce el código de 6 dígitos enviado a<br />
+          Introduce el código de 6 caracteres enviado a<br />
           <Box component="strong" sx={{ color: "text.primary" }}>
             {email}
           </Box>

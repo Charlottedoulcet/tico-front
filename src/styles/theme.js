@@ -104,7 +104,7 @@ const theme = createTheme({
     MuiTableCell: {
       styleOverrides: {
         head: { fontSize: "11px", fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase" },
-        body: { fontSize: "13px", color: "#374151" },
+        body: { fontSize: "13px", color: "#374151", overflowWrap: "anywhere" },
       },
     },
   },

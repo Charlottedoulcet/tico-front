@@ -6,6 +6,7 @@ import { useSnackbar } from "notistack";
 
 const AssignAdminPanel = ({ ticket, onRefresh }) => {
     const [admins, setAdmins] = useState([]);
+    const [adminsError, setAdminsError] = useState(false);
     const [assignedToId, setAssignedToId] = useState("");
     const [isUpdating, setIsUpdating] = useState(false);
     const { enqueueSnackbar } = useSnackbar();
@@ -14,7 +15,9 @@ const AssignAdminPanel = ({ ticket, onRefresh }) => {
         const controller = new AbortController();
         userService.getAllAdmins()
             .then(data => { if (!controller.signal.aborted) setAdmins(data); })
-            .catch(() => {});
+            .catch(() => {
+                if (!controller.signal.aborted) setAdminsError(true);
+            });
         return () => controller.abort();
     }, []);
 
@@ -27,7 +30,7 @@ const AssignAdminPanel = ({ ticket, onRefresh }) => {
         setPrevTicket(ticket);
         setPrevAdmins(admins);
         if (ticket && admins.length > 0) {
-            const matched = admins.find(a => a.name === ticket.assignedToName);
+            const matched = admins.find(a => ticket.assignedToId != null && a.id === ticket.assignedToId);
             setAssignedToId(matched?.id ?? "");
         }
     }
@@ -35,11 +38,11 @@ const AssignAdminPanel = ({ ticket, onRefresh }) => {
     const handleReassign = async () => {
         setIsUpdating(true);
         try {
-            await ticketService.assignAdmin(ticket.id, Number(assignedToId));
+            await ticketService.assignAdmin(ticket.id, Number(assignedToId), ticket.version);
             await onRefresh?.();
             enqueueSnackbar("Responsable actualizado correctamente.", { variant: "success" });
         } catch (error) {
-        enqueueSnackbar(error.friendlyMessage || "Error al reasignar administrador.", { variant: "error" });
+        enqueueSnackbar(error.response?.status === 409 ? "El ticket ha cambiado. Recárgalo antes de guardar." : error.friendlyMessage || "Error al reasignar administrador.", { variant: "error" });
         } finally {
             setIsUpdating(false);
         }
@@ -48,12 +51,16 @@ const AssignAdminPanel = ({ ticket, onRefresh }) => {
     return (
         <>
             <Paper elevation={0} sx={{ p: 2, borderRadius: 3, bgcolor: "background.paper", border: "1px solid", borderColor: "border.soft" }}>
-                <Typography variant="caption" sx={{ fontWeight: 700, color: "text.secondary", display: "block", mb: 1.5 }}>
+                <Typography id="assign-admin-label" variant="caption" sx={{ fontWeight: 700, color: "text.secondary", display: "block", mb: 1.5 }}>
                     ASIGNAR ADMINISTRADOR
                 </Typography>
                 <TextField
                     select fullWidth size="small"
+                    slotProps={{ select: { SelectDisplayProps: { "aria-labelledby": "assign-admin-label", "aria-describedby": adminsError ? "assign-admin-error" : undefined } }, formHelperText: { id: "assign-admin-error" } }}
                     value={assignedToId}
+                    disabled={adminsError}
+                    error={adminsError}
+                    helperText={adminsError ? "No se han podido cargar los administradores." : undefined}
                     onChange={e => setAssignedToId(e.target.value)}
                     sx={{ mb: 1.5 }}
                 >

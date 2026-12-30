@@ -15,13 +15,14 @@ const PriorityAndLabelsPanel = ({ ticket, isAssignedToMe, isClosed, onRefresh })
 
     const {
         formData, setFormData,
-        availableLabels,
+        availableLabels, labelsError,
         isUpdating,
         addLabel, removeLabel,
         confirmUpdate, resetForm
     } = useTicketAttributes({ ticket, onRefresh });
 
     const canEdit = isAssignedToMe && !isClosed;
+    const notAssigned = !isAssignedToMe && !isClosed;
     const blocker = useBlocker(isEditing);
     const handleStartEdit = () => {
         if (canEdit) setIsEditing(true);
@@ -46,18 +47,19 @@ const PriorityAndLabelsPanel = ({ ticket, isAssignedToMe, isClosed, onRefresh })
 
     const handleConfirmSave = async () => {
         setOpenConfirm(false);
-        await confirmUpdate();
-        setIsEditing(false);
+        // A conflict (false) keeps the edit mode and the user's edits.
+        if (await confirmUpdate() !== false) setIsEditing(false);
     };
 
     return (
         <>
             <Paper elevation={0} sx={{ p: 2, borderRadius: 3, bgcolor: "background.paper", border: "1px solid", borderColor: "border.soft" }}>
-                <Typography variant="caption" sx={{ fontWeight: 700, color: "text.secondary", display: "block", mb: 1.5 }}>
+                <Typography id="priority-label" variant="caption" sx={{ fontWeight: 700, color: "text.secondary", display: "block", mb: 1.5 }}>
                     PRIORIDAD
                 </Typography>
                 <FormControl component="fieldset" disabled={!isEditing || isClosed} sx={{ width: "100%", mb: 2 }}>
                     <RadioGroup
+                        aria-labelledby="priority-label"
                         value={formData.priority}
                         onChange={e => setFormData(prev => ({ ...prev, priority: e.target.value }))}
                     >
@@ -85,6 +87,9 @@ const PriorityAndLabelsPanel = ({ ticket, isAssignedToMe, isClosed, onRefresh })
                 {isEditing && !isClosed &&(
                     <TextField
                         select fullWidth size="small" label="+ Añadir etiqueta" value=""
+                        disabled={labelsError}
+                        error={labelsError}
+                        helperText={labelsError ? "No se han podido cargar las etiquetas." : undefined}
                         onChange={e => addLabel(e.target.value)}
                     >
                        {availableLabels.map(l => (
@@ -101,12 +106,17 @@ const PriorityAndLabelsPanel = ({ ticket, isAssignedToMe, isClosed, onRefresh })
                     variant={isEditing ? "contained" : "outlined"}
                     color={isEditing ? "success" : "primary"}
                     size="small"
-                    onClick={isEditing ? () => setOpenConfirm(true) : handleStartEdit} disabled={isUpdating || (isClosed && !isEditing)}
-                    disabled={isUpdating}
+                    onClick={isEditing ? () => setOpenConfirm(true) : handleStartEdit} disabled={isUpdating || (isClosed && !isEditing) || notAssigned}
+                    aria-describedby={notAssigned ? "edit-restriction" : undefined}
                     sx={{ mt: 2, textTransform: "none", borderRadius: 1.5 }}
                 >
                     {isEditing ? "Guardar Cambios" : isClosed ? "Ticket Cerrado" : "Cambiar"}
                 </Button>
+                {notAssigned && (
+                    <Typography id="edit-restriction" variant="caption" sx={{ display: "block", mt: 1, color: "text.secondary" }}>
+                        Solo quien tiene asignado el ticket puede cambiar la prioridad y las etiquetas.
+                    </Typography>
+                )}
                 {isEditing && (
                     <Button fullWidth size="small" sx={{ mt: 1, textTransform: "none" }} onClick={handleCancel}>
                         Cancelar
@@ -116,7 +126,7 @@ const PriorityAndLabelsPanel = ({ ticket, isAssignedToMe, isClosed, onRefresh })
 
             <ConfirmModal
                 open={openConfirm}
-                onClose={handleCancel}
+                onClose={() => setOpenConfirm(false)}
                 onConfirm={handleConfirmSave}
                 title="¿Guardar cambios?"
                 confirmLabel="Confirmar"

@@ -1,25 +1,49 @@
-import React, { useState } from "react";
-import { Box, TextField, MenuItem, Button, Typography } from "@mui/material";
+import React, { useRef, useState } from "react";
+import { Button, CircularProgress } from "@mui/material";
 import AppModal from "../common/AppModal";
 import UserForm from "./UserForm";
 
 const CreateUserModal = ({ open, onClose, onCreate, onError }) => {
     const [formData, setFormData] = useState({ name: "", email: "", roles: ["EMPLOYEE"] });
 
-    const handleChange = (e) => setFormData({ ...formData, [e.target.name]: e.target.value });
+    const [errors, setErrors] = useState({});
+    const [submitting, setSubmitting] = useState(false);
+    const submittingRef = useRef(false);
 
-    const handleSubmit = async () => {
+    const handleChange = (e) => {
+        const { name, value } = e.target;
+        setFormData({ ...formData, [name]: value });
+        setErrors((prev) => ({ ...prev, [name]: undefined }));
+    };
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        if (submittingRef.current) return;
+        submittingRef.current = true;
+        setSubmitting(true);
         try {
             await onCreate(formData);
             setFormData({ name: "", email: "", roles: ["EMPLOYEE"] });
+            setErrors({});
             onClose();
         } catch (err) {
-            onError(err);
+            const fieldErrors = err?.response?.data?.errores;
+            if (fieldErrors && typeof fieldErrors === "object" && Object.keys(fieldErrors).length > 0) {
+                setErrors(fieldErrors);
+            } else {
+                setErrors({});
+                onError(err);
+            }
+        } finally {
+            submittingRef.current = false;
+            setSubmitting(false);
         }
     };
 
     const handleClose = () => {
+        if (submittingRef.current) return;
         setFormData({ name: "", email: "", roles: ["EMPLOYEE"] });
+        setErrors({});
         onClose();
     };
 
@@ -31,16 +55,29 @@ const CreateUserModal = ({ open, onClose, onCreate, onError }) => {
             maxWidth="sm"
             actions={
                 <>
-                    <Button variant="outlined" onClick={handleClose}>Cancelar</Button>
-                    <Button variant="contained" onClick={handleSubmit}>Crear Usuario</Button>
+                    <Button type="button" variant="outlined" onClick={handleClose} disabled={submitting}>Cancelar</Button>
+                    <Button
+                        variant="contained"
+                        type="submit"
+                        form="create-user-form"
+                        disabled={submitting}
+                        aria-label="Crear Usuario"
+                        aria-busy={submitting}
+                    >
+                        {submitting ? <CircularProgress size={18} color="inherit" /> : "Crear Usuario"}
+                    </Button>
                 </>
             }
         >
-            <UserForm
-            formData={formData}
-            onChange={handleChange}
-            subtitle="Rellena los datos del nuevo usuario"
-        />
+            <form id="create-user-form" onSubmit={handleSubmit} noValidate>
+                <button type="submit" hidden />
+                <UserForm
+                    formData={formData}
+                    onChange={handleChange}
+                    errors={errors}
+                    subtitle="Rellena los datos del nuevo usuario"
+                />
+            </form>
         </AppModal>
     );
 };

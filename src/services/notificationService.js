@@ -1,16 +1,29 @@
-import { api } from "./api"; 
+import { api } from "./api";
 
- export const getPaginatedNotifications = (page = 0, size = 10, signal = null) =>        
-   api.get( "/api/notifications", {params: { page, size }, signal }).then(res => res.data);                
-  
-  export const markAsRead= (notifId) => 
-   api.put(`/api/notifications/${notifId}/read`).then(res => res.data);
-   
-  export const markAllAsRead= () => 
-    api.put('/api/notifications/read-all').then(res => res.data);
+export const getPaginatedNotifications = async (page = 0, size = 10, signal = null) => {
+  const res = await api.get("/api/notifications", { params: { page, size }, signal });
+  return res.data;
+};
 
-   export const notificationService = {
-    getPaginatedNotifications,
-    markAsRead,
-    markAllAsRead
-   }
+export const markAsRead = async (notifId) => {
+  try {
+    const res = await api.put(`/api/notifications/${notifId}/read`);
+    return res.data;
+  } catch (error) {
+    // The back answers 404 when the notification was already read: same end
+    // state, but flagged so callers do not count it as a new change.
+    if (error?.response?.status === 404) return { alreadyRead: true };
+    throw error;
+  }
+};
+
+export const markAllAsRead = async () => {
+  const res = await api.put("/api/notifications/read-all");
+  return res.data;
+};
+
+export const notificationService = {
+  getPaginatedNotifications,
+  markAsRead,
+  markAllAsRead
+};

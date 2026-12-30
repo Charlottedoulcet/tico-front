@@ -1,18 +1,48 @@
-import { api } from "./api";
+import { api, resetCsrfToken } from "./api";
 
-export const login = (credentials) =>
-  api.post("/login", credentials);
+const toUser = (body) => ({
+  id: body.userId,
+  name: body.name,
+  email: body.email,
+  roles: body.roles,
+});
 
-export const activateAccount = (data) =>
-  api.post("/api/activation/activate", data);
+export const login = async (credentials) => {
+  const res = await api.post("/login", credentials);
+  // A new session needs a new CSRF value: it is fetched again on the next unsafe request.
+  resetCsrfToken();
+  return { user: toUser(res.data) };
+};
 
-export const resendActivationCode = (email) =>
-  api.post("/api/activation/resend", { email });
+export const fetchCurrentUser = async () => {
+  const res = await api.get("/api/auth/me");
+  return toUser(res.data);
+};
 
-export const requestPasswordReset = (email) =>
-  api.post("/api/auth/password/request", { email });
+export const logout = async () => {
+  try {
+    await api.post("/api/auth/logout");
+  } finally {
+    resetCsrfToken();
+  }
+};
 
-export const confirmPasswordReset = (data) =>
-  api.post("/api/auth/password/confirm", data);
+export const activateAccount = async (data) => {
+  const res = await api.post("/api/activation/activate", data);
+  return res.data;
+};
 
+export const resendActivationCode = async (email) => {
+  const res = await api.post("/api/activation/resend", { email });
+  return res.data;
+};
 
+export const requestPasswordReset = async (email) => {
+  const res = await api.post("/api/auth/password/request", { email });
+  return res.data;
+};
+
+export const confirmPasswordReset = async (data) => {
+  const res = await api.post("/api/auth/password/confirm", data);
+  return res.data;
+};

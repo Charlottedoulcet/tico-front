@@ -1,4 +1,5 @@
-import { Box, Link, Tooltip } from "@mui/material";
+import { useEffect, useId, useRef, useState } from "react";
+import { Box, Link, Tooltip, Typography } from "@mui/material";
 import { Lock as LockIcon } from "@mui/icons-material";
 const actionLinkSx = (color) => ({
     textDecoration: "none",
@@ -9,10 +10,31 @@ const actionLinkSx = (color) => ({
     bgcolor: "transparent",
     cursor: "pointer",
 });
-const LabelActionsCell = ({ label, isInactiveVariant, onEdit, onToggle }) => {
+const BLOCKED_REASON = "Tiene tickets activos. Resuélvelos antes de desactivar.";
+const LabelActionsCell = ({ label, isInactiveVariant, onEdit, onToggle, showReason = false }) => {
+    const reasonId = useId();
     const canToggleOff = label.activeTickets === 0;
+    const [toggling, setToggling] = useState(false);
+    const togglingRef = useRef(false);
+    const mountedRef = useRef(true);
+    useEffect(() => {
+        mountedRef.current = true;
+        return () => { mountedRef.current = false; };
+    }, []);
+
+    const handleToggle = async () => {
+        if (togglingRef.current) return;
+        togglingRef.current = true;
+        setToggling(true);
+        try {
+            await onToggle(label);
+        } finally {
+            togglingRef.current = false;
+            if (mountedRef.current) setToggling(false);
+        }
+    };
     return (
-        <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center" }}>
+        <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", flexWrap: showReason ? "wrap" : "nowrap" }}>
             {!isInactiveVariant && onEdit && (
                 <Box sx={{ width: 70, display: "flex", justifyContent: "center" }}>
                     <Link
@@ -28,7 +50,8 @@ const LabelActionsCell = ({ label, isInactiveVariant, onEdit, onToggle }) => {
                 {isInactiveVariant ? (
                     <Link
                         component="button"
-                        onClick={() => onToggle(label)}
+                        disabled={toggling}
+                        onClick={handleToggle}
                         sx={actionLinkSx("success.main")}
                     >
                         ACTIVAR
@@ -36,7 +59,7 @@ const LabelActionsCell = ({ label, isInactiveVariant, onEdit, onToggle }) => {
                 ) : (
                     <Tooltip
                         title={!canToggleOff
-                            ? "Tiene tickets activos. Resuélvelos antes de desactivar."
+                            ? BLOCKED_REASON
                             : "Desactivar etiqueta"
                         }
                         disableHoverListener={canToggleOff}
@@ -44,8 +67,9 @@ const LabelActionsCell = ({ label, isInactiveVariant, onEdit, onToggle }) => {
                         <span style={{ display: "flex", justifyContent: "center", width: "100%" }}>
                             <Link
                                 component="button"
-                                disabled={!canToggleOff}
-                                onClick={() => canToggleOff && onToggle(label)}
+                                disabled={!canToggleOff || toggling}
+                                aria-describedby={showReason && !canToggleOff ? reasonId : undefined}
+                                onClick={() => canToggleOff && handleToggle()}
                                 sx={{
                                     ...actionLinkSx(canToggleOff ? "error.main" : "text.disabled"),
                                     cursor: canToggleOff ? "pointer" : "not-allowed",
@@ -61,6 +85,11 @@ const LabelActionsCell = ({ label, isInactiveVariant, onEdit, onToggle }) => {
                     </Tooltip>
                 )}
             </Box>
+            {showReason && !isInactiveVariant && !canToggleOff && (
+                <Typography id={reasonId} variant="caption" sx={{ width: "100%", textAlign: "center", color: "text.mid", mt: 0.5 }}>
+                    {BLOCKED_REASON}
+                </Typography>
+            )}
         </Box>
     );
 };

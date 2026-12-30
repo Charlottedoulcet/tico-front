@@ -19,6 +19,7 @@ export default function ForgotPasswordModal({ open, onClose, onSuccess }) {
     const successMsg = "Si el email está registrado, recibirás las instrucciones en breve."
     setError(null);
     if (!email) return setError("Introduce tu correo electrónico.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setError("El correo electrónico no es válido.");
 
     setLoading(true);
     try {
@@ -32,6 +33,7 @@ export default function ForgotPasswordModal({ open, onClose, onSuccess }) {
       } else {
       setError(err.friendlyMessage || "Error al conectar con el servidor. Inténtalo de nuevo.");
       }
+    } finally {
       setLoading(false);
     }
   };
@@ -43,7 +45,7 @@ export default function ForgotPasswordModal({ open, onClose, onSuccess }) {
   };
 
   return (
-    <Dialog open={open} onClose={handleClose} PaperProps={{ sx: { borderRadius: "14px", width: "400px" } }}>
+    <Dialog open={open} onClose={handleClose} slotProps={{ paper: { sx: { borderRadius: "14px", width: "100%", maxWidth: 400, m: 2 } } }}>
       <DialogTitle sx={{ fontSize: "16px", fontWeight: 700, color: "text.primary", pb: 0 }}>Recupera tu contraseña</DialogTitle>
       <DialogContent sx={{ pt: "12px !important" }}>
         

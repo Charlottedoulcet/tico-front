@@ -10,14 +10,16 @@ export default function TicketCardMobile({ ticket, variant, fromPath }) {
     const linkText = isAdmin ? "GESTIONAR" : "VER";
     return (
         <Box component="article" sx={{ mb: 3, p: 2, borderRadius: 2, border: '1px solid', borderColor: 'border.soft' }}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1, minWidth: 0 }}>
                 <Typography sx={{ fontWeight: 700, color: 'primary.main' }}>TIC-{ticket.id}</Typography>
-                <EnumChip value={ticket.status} config={STATUS_CONFIG} type="status" />
+                <Box sx={{ flexShrink: 0 }}>
+                    <EnumChip value={ticket.status} config={STATUS_CONFIG} type="status" />
+                </Box>
             </Box>
-            <Typography variant="body1" sx={{ fontWeight: 600, mb: 1, color: 'text.primary' }}>{ticket.title}</Typography>
+            <Typography variant="body1" sx={{ fontWeight: 600, mb: 1, color: 'text.primary', overflowWrap: 'anywhere' }}>{ticket.title}</Typography>
             {isAdmin && (
                 <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1, fontSize: '11px' }}>
-                    Empleado: <Box component="span" sx={{ fontWeight: 600, color: 'text.primary' }}>{ticket.createdByName || "Desconocido"}</Box>
+                    Empleado: <Box component="span" sx={{ fontWeight: 600, color: 'text.primary', overflowWrap: 'anywhere' }}>{ticket.createdByName || "Desconocido"}</Box>
                 </Typography>
             )}
             <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", mb: 2, gap: 0.5, alignItems: 'center' }}>
@@ -26,7 +28,7 @@ export default function TicketCardMobile({ ticket, variant, fromPath }) {
             </Stack>
             {variant === "all" && (
                 <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1, fontSize: '11px' }}>
-                    Asignado a: <Box component="span" sx={{ fontWeight: 600, color: 'text.primary' }}>{ticket.assignedToName || "Sin asignar"}</Box>
+                    Asignado a: <Box component="span" sx={{ fontWeight: 600, color: 'text.primary', overflowWrap: 'anywhere' }}>{ticket.assignedToName || "Sin asignar"}</Box>
                 </Typography>
             )}
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

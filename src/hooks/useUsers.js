@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { useSnackbar } from "notistack";
 import { userService } from "../services/userService";
 import { useProgressiveFetch } from "./useProgressiveFetch";
+import { getUserStatus } from "../utils/userHelpers";
 
 export const useUsers = () => {
     const { enqueueSnackbar } = useSnackbar();
@@ -16,12 +17,16 @@ export const useUsers = () => {
 
     const fetchFn = useCallback((page, size) => userService.getAllUsers(page, size), []);
 
-    const { data: users, loading, isSyncing, refetch: fetchUsers } = useProgressiveFetch(fetchFn);
+    const { data: users, loading, isSyncing, error, refetch: fetchUsers, patchItem } = useProgressiveFetch(fetchFn);
 
     const createUser = async (formData) => {
-        await userService.createUser(formData);
+        const res = await userService.createUser(formData);
         await fetchUsers();
-        notify("Usuario creado correctamente");
+        if (res?.activationEmailSent === false) {
+            notify("Usuario creado, pero no se ha podido enviar el email de activación.", "warning");
+        } else {
+            notify("Usuario creado correctamente");
+        }
     };
 
     const updateAndToggleUser = async (userId, formData, shouldToggle) => {
@@ -33,14 +38,19 @@ export const useUsers = () => {
         notify("Usuario actualizado correctamente");
     };
 
-    const deactivateUser = async (userId, reassignEmail) => {
+    const deactivateUser = async (userId, reassignEmail, pendingEdits) => {
+        if (pendingEdits) {
+            await userService.updateUser(userId, pendingEdits);
+            // The edits are saved: reflect them in the list even if the deactivation fails.
+            patchItem(userId, pendingEdits);
+        }
         await userService.deactivateUser(userId, reassignEmail);
         await fetchUsers();
         notify("Usuario desactivado correctamente");
     };
 
-    const activeUsers   = users.filter(u => u.isActive);
-    const inactiveUsers = users.filter(u => !u.isActive);
+    const activeUsers   = users.filter(u => getUserStatus(u) === "ACTIVE");
+    const inactiveUsers = users.filter(u => getUserStatus(u) !== "ACTIVE");
 
     return {
         users,
@@ -48,6 +58,8 @@ export const useUsers = () => {
         inactiveUsers,
         loading,
         isSyncing,
+        error,
+        retry: fetchUsers,
         createUser,
         deactivateUser,
         handleError,

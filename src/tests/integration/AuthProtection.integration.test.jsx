@@ -1,11 +1,23 @@
 import React from "react";
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeAll, afterEach, afterAll, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
+import { http, HttpResponse, delay } from "msw";
+import { setupServer } from "msw/node";
 
 import { AuthProvider } from "../../context/AuthContext.jsx";
 import ProtectedRoute from "../../routes/ProtectedRoute.jsx";
 import RoleRoute from "../../routes/RoleRoute.jsx";
+
+const ME = "http://localhost:8080/api/auth/me";
+const ADMIN = { userId: 1, name: "Admin", email: "a@test.com", roles: ["ROLE_ADMIN"] };
+const EMPLOYEE = { userId: 2, name: "Employee", email: "e@test.com", roles: ["ROLE_EMPLOYEE"] };
+
+const server = setupServer(http.get(ME, () => HttpResponse.json({ mensaje: "No autenticado" }, { status: 401 })));
+
+beforeAll(() => server.listen());
+afterEach(() => server.resetHandlers());
+afterAll(() => server.close());
 
 const renderWithAuth = (ui) =>
   render(
@@ -25,18 +37,31 @@ describe("Integración — ProtectedRoute con AuthProvider real", () => {
     localStorage.clear();
   });
 
-  it("sin token redirige a /login", () => {
+  it("si /me devuelve 401 redirige a /login", async () => {
     renderWithAuth(
       <ProtectedRoute>
         <div>Contenido protegido</div>
       </ProtectedRoute>,
     );
 
-    expect(screen.getByText("Página Login")).toBeInTheDocument();
+    expect(await screen.findByText("Página Login")).toBeInTheDocument();
     expect(screen.queryByText("Contenido protegido")).not.toBeInTheDocument();
   });
 
-  it("con token en localStorage muestra el contenido protegido", () => {
+  it("con sesión válida en /me muestra el contenido protegido", async () => {
+    server.use(http.get(ME, () => HttpResponse.json(ADMIN)));
+
+    renderWithAuth(
+      <ProtectedRoute>
+        <div>Contenido protegido</div>
+      </ProtectedRoute>,
+    );
+
+    expect(await screen.findByText("Contenido protegido")).toBeInTheDocument();
+    expect(screen.queryByText("Página Login")).not.toBeInTheDocument();
+  });
+
+  it("un token y usuario en localStorage no dan acceso si /me dice 401", async () => {
     localStorage.setItem("token", "valid-token");
     localStorage.setItem("user", JSON.stringify({ id: 1, name: "Admin", roles: ["ROLE_ADMIN"] }));
 
@@ -46,45 +71,35 @@ describe("Integración — ProtectedRoute con AuthProvider real", () => {
       </ProtectedRoute>,
     );
 
-    expect(screen.getByText("Contenido protegido")).toBeInTheDocument();
+    expect(await screen.findByText("Página Login")).toBeInTheDocument();
+    expect(screen.queryByText("Contenido protegido")).not.toBeInTheDocument();
+  });
+
+  it("mientras /me está pendiente no muestra la página ni redirige", async () => {
+    server.use(
+      http.get(ME, async () => {
+        await delay(400);
+        return HttpResponse.json(ADMIN);
+      }),
+    );
+
+    renderWithAuth(
+      <ProtectedRoute>
+        <div>Contenido protegido</div>
+      </ProtectedRoute>,
+    );
+
+    expect(screen.queryByText("Contenido protegido")).not.toBeInTheDocument();
     expect(screen.queryByText("Página Login")).not.toBeInTheDocument();
+
+    expect(await screen.findByText("Contenido protegido")).toBeInTheDocument();
   });
 });
 
 describe("Integración — RoleRoute con AuthProvider real", () => {
-  beforeEach(() => {
-    localStorage.clear();
-  });
+  it("usuario ADMIN puede acceder a la ruta de administración", async () => {
+    server.use(http.get(ME, () => HttpResponse.json(ADMIN)));
 
-  it("usuario ADMIN puede acceder a la ruta de administración", () => {
-    localStorage.setItem("token", "valid-token");
-    localStorage.setItem("user", JSON.stringify({ id: 1, name: "Admin", roles: ["ROLE_ADMIN"] }));
-
-    renderWithAuth(
-      <RoleRoute role="ADMIN">
-        <div>Panel Admin</div>
-      </RoleRoute>,
-    );
-
-    expect(screen.getByText("Panel Admin")).toBeInTheDocument();
-    expect(screen.queryByText("Mis Tickets")).not.toBeInTheDocument();
-  });
-
-  it("usuario EMPLOYEE es redirigido a /my-tickets desde una ruta de admin", () => {
-    localStorage.setItem("token", "valid-token");
-    localStorage.setItem("user", JSON.stringify({ id: 2, name: "Employee", roles: ["ROLE_EMPLOYEE"] }));
-
-    renderWithAuth(
-      <RoleRoute role="ADMIN">
-        <div>Panel Admin</div>
-      </RoleRoute>,
-    );
-
-    expect(screen.getByText("Mis Tickets")).toBeInTheDocument();
-    expect(screen.queryByText("Panel Admin")).not.toBeInTheDocument();
-  });
-
-  it("usuario sin token no puede acceder a ninguna ruta de rol", () => {
     renderWithAuth(
       <ProtectedRoute>
         <RoleRoute role="ADMIN">
@@ -93,7 +108,35 @@ describe("Integración — RoleRoute con AuthProvider real", () => {
       </ProtectedRoute>,
     );
 
-    expect(screen.getByText("Página Login")).toBeInTheDocument();
+    expect(await screen.findByText("Panel Admin")).toBeInTheDocument();
+    expect(screen.queryByText("Mis Tickets")).not.toBeInTheDocument();
+  });
+
+  it("usuario EMPLOYEE es redirigido a /my-tickets desde una ruta de admin", async () => {
+    server.use(http.get(ME, () => HttpResponse.json(EMPLOYEE)));
+
+    renderWithAuth(
+      <ProtectedRoute>
+        <RoleRoute role="ADMIN">
+          <div>Panel Admin</div>
+        </RoleRoute>
+      </ProtectedRoute>,
+    );
+
+    expect(await screen.findByText("Mis Tickets")).toBeInTheDocument();
+    expect(screen.queryByText("Panel Admin")).not.toBeInTheDocument();
+  });
+
+  it("sin sesión no puede acceder a ninguna ruta de rol", async () => {
+    renderWithAuth(
+      <ProtectedRoute>
+        <RoleRoute role="ADMIN">
+          <div>Panel Admin</div>
+        </RoleRoute>
+      </ProtectedRoute>,
+    );
+
+    expect(await screen.findByText("Página Login")).toBeInTheDocument();
     expect(screen.queryByText("Panel Admin")).not.toBeInTheDocument();
   });
 });

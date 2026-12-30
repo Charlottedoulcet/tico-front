@@ -39,7 +39,8 @@ export default function CodeInputs({ value, onChange }) {
   return (
     <Box role="group" aria-label="Código de verificación" sx={{ display: "flex", gap: "8px", justifyContent: "center", my: "20px" }} onPaste={handlePaste}>
       {value.map((val, i) => (
-        <input
+        <Box
+          component="input"
           key={i}
           ref={(el) => (inputRefs.current[i] = el)}
           type="text"
@@ -48,7 +49,7 @@ export default function CodeInputs({ value, onChange }) {
           aria-label={`Dígito ${i + 1} de 6`}
           onChange={(e) => handleChange(i, e.target.value)}
           onKeyDown={(e) => handleKeyDown(i, e)}
-          style={{
+          sx={{
             width: "44px",
             height: "52px",
             background: theme.palette.background.paper,
@@ -59,7 +60,7 @@ export default function CodeInputs({ value, onChange }) {
             fontWeight: 700,
             color: val ? theme.palette.primary.main : theme.palette.text.subtle,
             fontFamily: theme.typography.fontFamily,
-            outline: "none",
+            "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
           }}
         />
       ))}

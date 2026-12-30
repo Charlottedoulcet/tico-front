@@ -46,6 +46,14 @@ describe("ForgotPasswordModal", () => {
     expect(screen.getByText("Introduce tu correo electrónico.")).toBeInTheDocument();
   });
 
+  it("muestra error de formato y no llama a la API si el email no es válido", async () => {
+    renderModal();
+    await userEvent.type(screen.getByPlaceholderText("tu.nombre@cohispania.com"), "abc");
+    await userEvent.click(screen.getByRole("button", { name: /enviar/i }));
+    expect(screen.getByRole("alert")).toHaveTextContent("El correo electrónico no es válido.");
+    expect(requestPasswordReset).not.toHaveBeenCalled();
+  });
+
   it("llama a requestPasswordReset con el email introducido", async () => {
     requestPasswordReset.mockResolvedValueOnce({});
     renderModal();
@@ -125,6 +133,88 @@ describe("ForgotPasswordModal", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  describe("estado de carga al reabrir", () => {
+    const EMAIL = "ana@cohispania.com";
+    const placeholder = "tu.nombre@cohispania.com";
+
+    const setOpen = (rerender, open) =>
+      rerender(
+        <ThemeProvider theme={theme}>
+          <ForgotPasswordModal open={open} onClose={mockOnClose} onSuccess={mockOnSuccess} />
+        </ThemeProvider>,
+      );
+
+    const sendAndReopen = async () => {
+      const { rerender } = renderModal();
+      await userEvent.type(screen.getByPlaceholderText(placeholder), EMAIL);
+      await userEvent.click(screen.getByRole("button", { name: /enviar/i }));
+      await waitFor(() => expect(mockOnClose).toHaveBeenCalled());
+      setOpen(rerender, false);
+      await waitFor(() => expect(screen.queryByText("Recupera tu contraseña")).not.toBeInTheDocument());
+      setOpen(rerender, true);
+      return rerender;
+    };
+
+    it("tras un envío exitoso, al reabrir muestra Enviar habilitado, sin spinner, con campo vacío y sin error", async () => {
+      requestPasswordReset.mockResolvedValueOnce({});
+      await sendAndReopen();
+      expect(await screen.findByRole("button", { name: /enviar/i })).toBeEnabled();
+      expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+      expect(screen.getByPlaceholderText(placeholder)).toHaveValue("");
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("tras un 404, al reabrir muestra Enviar habilitado", async () => {
+      requestPasswordReset.mockRejectedValueOnce({ response: { status: 404 } });
+      await sendAndReopen();
+      expect(await screen.findByRole("button", { name: /enviar/i })).toBeEnabled();
+      expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    });
+
+    it("tras reabrir, permite pedir un segundo código con el botón", async () => {
+      requestPasswordReset.mockResolvedValue({});
+      await sendAndReopen();
+      await userEvent.type(await screen.findByPlaceholderText(placeholder), "otra@cohispania.com");
+      await userEvent.click(screen.getByRole("button", { name: /enviar/i }));
+      await waitFor(() => expect(requestPasswordReset).toHaveBeenCalledTimes(2));
+      expect(requestPasswordReset).toHaveBeenLastCalledWith("otra@cohispania.com");
+      expect(mockOnSuccess).toHaveBeenCalledTimes(2);
+    });
+
+    it("tras reabrir, Enter en el campo email envía la petición otra vez", async () => {
+      requestPasswordReset.mockResolvedValue({});
+      await sendAndReopen();
+      await userEvent.type(await screen.findByPlaceholderText(placeholder), "otra@cohispania.com{Enter}");
+      await waitFor(() => expect(requestPasswordReset).toHaveBeenCalledTimes(2));
+      expect(requestPasswordReset).toHaveBeenLastCalledWith("otra@cohispania.com");
+    });
+
+    it("mientras la petición está pendiente, Enviar está deshabilitado con spinner y un segundo click no envía otra", async () => {
+      let resolveRequest;
+      requestPasswordReset.mockReturnValueOnce(new Promise((resolve) => { resolveRequest = resolve; }));
+      renderModal();
+      await userEvent.type(screen.getByPlaceholderText(placeholder), EMAIL);
+      await userEvent.click(screen.getByRole("button", { name: /enviar/i }));
+      expect(screen.getByRole("progressbar")).toBeInTheDocument();
+      const button = screen.getByRole("progressbar").closest("button");
+      expect(button).toBeDisabled();
+      await userEvent.setup({ pointerEventsCheck: 0 }).click(button);
+      expect(requestPasswordReset).toHaveBeenCalledTimes(1);
+      resolveRequest({});
+      await waitFor(() => expect(mockOnSuccess).toHaveBeenCalled());
+    });
+
+    it("tras un error que no es 404, Enviar vuelve a estar habilitado y se muestra el error", async () => {
+      requestPasswordReset.mockRejectedValueOnce({ friendlyMessage: "Servicio no disponible." });
+      renderModal();
+      await userEvent.type(screen.getByPlaceholderText(placeholder), EMAIL);
+      await userEvent.click(screen.getByRole("button", { name: /enviar/i }));
+      expect(await screen.findByText("Servicio no disponible.")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /enviar/i })).toBeEnabled();
+      expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    });
+  });
+
   it("envía el formulario al presionar Enter en el campo email", async () => {
     requestPasswordReset.mockResolvedValueOnce({});
     renderModal();
@@ -132,5 +222,26 @@ describe("ForgotPasswordModal", () => {
     await waitFor(() => {
       expect(requestPasswordReset).toHaveBeenCalledWith("ana@cohispania.com");
     });
+  });
+
+  it("el diálogo ocupa el ancho disponible con un máximo de 400px y deja margen lateral", () => {
+    renderModal();
+    const paper = screen.getByRole("dialog").closest(".MuiDialog-paper");
+    // The paper's own emotion class is the one that sets the sx overrides.
+    const own = [...paper.classList].find((c) => /^css-.*-MuiDialog-paper$/.test(c));
+    const decl = (prop) => {
+      let value;
+      for (const sheet of document.styleSheets) {
+        for (const rule of sheet.cssRules) {
+          if (rule.selectorText === `.${own}` && rule.style.getPropertyValue(prop)) {
+            value = rule.style.getPropertyValue(prop);
+          }
+        }
+      }
+      return value;
+    };
+    expect(decl("width")).toBe("100%");
+    expect(decl("max-width")).toBe("400px");
+    expect(parseFloat(decl("margin"))).toBeGreaterThan(0);
   });
 });

@@ -13,6 +13,7 @@ export default function CreateTicketForm() {
 
   const [form, setForm] = useState({ title: "", description: "", priority: "", labelIds: [] });
   const [labels, setLabels] = useState([]);
+  const [labelsError, setLabelsError] = useState(false);
   const [errors, setErrors] = useState({});
   const { enqueueSnackbar } = useSnackbar();
 
@@ -23,7 +24,10 @@ export default function CreateTicketForm() {
           if (!controller.signal.aborted) setLabels(data);
         })
         .catch(() => {
-          if (!controller.signal.aborted) setLabels([]);
+          if (!controller.signal.aborted) {
+            setLabels([]);
+            setLabelsError(true);
+          }
         });
       return () => controller.abort();
     }, []);
@@ -87,11 +91,12 @@ export default function CreateTicketForm() {
 
       <Box sx={{ mb: 3 }}>
         <Box sx={labelStyles}>
-          <Box component="label" sx={labelText}>
+          <Box component="label" htmlFor="ticket-title" sx={labelText}>
             Título del problema <Box component="span" sx={{ color: "primary.main" }}>*</Box>
           </Box>
         </Box>
         <TextField
+          id="ticket-title"
           name="title"
           value={form.title}
           onChange={handleChange}
@@ -106,11 +111,12 @@ export default function CreateTicketForm() {
 
       <Box sx={{ mb: 3 }}>
         <Box sx={labelStyles}>
-          <Box component="label" sx={labelText}>
+          <Box component="label" htmlFor="ticket-description" sx={labelText}>
             Descripción detallada <Box component="span" sx={{ color: "primary.main" }}>*</Box>
           </Box>
         </Box>
         <TextField
+          id="ticket-description"
           name="description"
           value={form.description}
           onChange={handleChange}
@@ -127,7 +133,7 @@ export default function CreateTicketForm() {
       <Box sx={{ display: "flex", gap: 2, mb: 3, flexDirection: { xs: "column", sm: "row" } }}>
 
         <Box sx={{ flex: 1 }}>
-          <Box component="label" sx={{ ...labelText, display: "block", mb: "6px" }}>
+          <Box component="label" id="ticket-labels-label" htmlFor="ticket-labels" sx={{ ...labelText, display: "block", mb: "6px" }}>
             Etiqueta / Categoría <Box component="span" sx={{ color: "primary.main" }}>*</Box>
           </Box>
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 1 }}>
@@ -141,6 +147,9 @@ export default function CreateTicketForm() {
         </Box>
 
           <Select
+            id="ticket-labels"
+            labelId="ticket-labels-label"
+            SelectDisplayProps={{ "aria-describedby": [labelsError && "ticket-labels-load-error", errors.labelIds && "ticket-labels-error"].filter(Boolean).join(" ") || undefined }}
             name="labelIds"
             multiple
             value={form.labelIds}
@@ -151,7 +160,8 @@ export default function CreateTicketForm() {
             renderValue={(selected) => (
               selected.length === 0 ? "Selecciona etiquetas..." : ""
             )}
-            error={!!errors.labelIds}
+            error={!!errors.labelIds || labelsError}
+            disabled={labelsError}
           >
             <MenuItem value="" disabled>Selecciona una etiqueta...</MenuItem>
             {labels.map((label) => (
@@ -164,18 +174,26 @@ export default function CreateTicketForm() {
             ))}
           </Select>
 
+          {labelsError && (
+            <Box id="ticket-labels-load-error" sx={{ fontSize: "11px", color: "error.main", mt: "4px" }}>
+              No se han podido cargar las etiquetas.
+            </Box>
+          )}
           {errors.labelIds && (
-            <Box sx={{ fontSize: "11px", color: "error.main", mt: "4px" }}>
+            <Box id="ticket-labels-error" sx={{ fontSize: "11px", color: "error.main", mt: "4px" }}>
               {errors.labelIds}
             </Box>
           )}
         </Box>
 
         <Box sx={{ flex: 1 }}>
-          <Box component="label" sx={{ ...labelText, display: "block", mb: "6px" }}>
-            Prioridad
+          <Box component="label" id="ticket-priority-label" htmlFor="ticket-priority" sx={{ ...labelText, display: "block", mb: "6px" }}>
+            Prioridad <Box component="span" sx={{ color: "primary.main" }}>*</Box>
           </Box>
           <Select
+            id="ticket-priority"
+            labelId="ticket-priority-label"
+            SelectDisplayProps={{ "aria-required": "true", "aria-describedby": errors.priority? "ticket-priority-error" : undefined }}
             name="priority"
             value={form.priority}
             onChange={handleChange}
@@ -190,7 +208,7 @@ export default function CreateTicketForm() {
             ))}
           </Select>
           {errors.priority && (
-            <Box sx={{ fontSize: "11px", color: "error.main", mt: "4px" }}>
+            <Box id="ticket-priority-error" sx={{ fontSize: "11px", color: "error.main", mt: "4px" }}>
               {errors.priority}
             </Box>
           )}

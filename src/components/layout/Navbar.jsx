@@ -14,6 +14,7 @@ import { useAuth } from "../../context/useAuth";
 import TicoLogo from "../common/TicoLogo";
 import IconButton from "@mui/material/IconButton";
 import { getInitials } from "../../utils/getInitials";
+import { ROLE_CONFIG } from "../../utils/enums";
 
 const DRAWER_WIDTH = 240;
 
@@ -120,7 +121,7 @@ function NavContent({ onNavigate }) {
         </Avatar>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography sx={{ fontSize: 13, fontWeight: 600, color: "primary.contrastText", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{user?.name}</Typography>
-          <Typography sx={{ fontSize: 11, color: "navbar.text" }}>{isAdmin ? "Administrador" : "Empleada"}</Typography>
+          <Typography sx={{ fontSize: 11, color: "navbar.text" }}>{ROLE_CONFIG[isAdmin ? "ADMIN" : "EMPLOYEE"].label}</Typography>
         </Box>
         <IconButton 
           onClick={logout} 

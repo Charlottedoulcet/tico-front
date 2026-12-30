@@ -3,6 +3,7 @@ import React, { useState, useMemo } from "react";
 import DataTable from "../common/DataTable";
 import TableToolbar from "../common/TableToolbar";
 import EditLabelModal from "./EditLabelModal";
+import LabelCardMobile from "./LabelCardMobile";
 import LabelActionsCell from "./LabelActionsCell";
 
 const LabelTable = ({
@@ -35,7 +36,16 @@ const LabelTable = ({
                     searchPlaceholder="Buscar etiqueta..."
                     totalItems={labels.length}
                 />
-                <DataTable data={processedData} itemsPerPage={5} 
+                <DataTable data={processedData} itemsPerPage={5} resetKey={searchQuery}
+                mobileRenderer={(l) => (
+                    <LabelCardMobile
+                        key={l.id}
+                        label={l}
+                        isInactiveVariant={isInactiveVariant}
+                        onEdit={() => setEditingLabel(l)}
+                        onToggle={onToggle}
+                    />
+                )}
                 columns={[
                             {
                                 header: "ETIQUETA",

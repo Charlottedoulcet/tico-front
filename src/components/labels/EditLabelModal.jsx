@@ -1,4 +1,4 @@
-import { Button } from "@mui/material";
+import { Button, CircularProgress } from "@mui/material";
 import AppModal from "../common/AppModal";
 import LabelForm from "./LabelForm";
 import { useLabelForm } from "../../hooks/useLabelForm";
@@ -8,8 +8,9 @@ const EditLabelModal = ({ open, onClose, label, onEdit, onError }) => {
     const {
         name, setName,
         color, setColor,
-        error, setError,
+        error, setError, fieldErrors, setFieldErrors,
         load, reset,
+        isSubmitting,
         handleSubmit
     } = useLabelForm({ mode: "edit", onSuccess: onEdit, onError });
   
@@ -31,18 +32,26 @@ const EditLabelModal = ({ open, onClose, label, onEdit, onError }) => {
             actions={
                 <>
                     <Button onClick={handleClose} color="inherit">Cancelar</Button>
-                    <Button onClick={() => handleSubmit(handleClose, label )} variant="contained" color="primary">
-                        Guardar Cambios
+                    <Button
+                        onClick={() => handleSubmit(handleClose, label)}
+                        variant="contained"
+                        color="primary"
+                        disabled={isSubmitting}
+                        aria-label="Guardar Cambios"
+                        aria-busy={isSubmitting}
+                    >
+                        {isSubmitting ? <CircularProgress size={18} color="inherit" /> : "Guardar Cambios"}
                     </Button>
                 </>
             }
         >
             <LabelForm
                 name={name}
-                setName={(v) => { setName(v); setError(""); }}
+                setName={(v) => { setName(v); setError(""); setFieldErrors({}); }}
                 color={color}
                 setColor={(v) => { setColor(v); setError(""); }}
                 error={error}
+                fieldErrors={fieldErrors}
             />
         </AppModal>
     );

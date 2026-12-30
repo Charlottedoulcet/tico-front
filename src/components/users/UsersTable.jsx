@@ -4,14 +4,16 @@ import Chip from "@mui/material/Chip";
 import Link from "@mui/material/Link";
 import IconButton from "@mui/material/IconButton";
 import UserAvatar from "../common/UserAvatar";
+import UserCardMobile from "./UserCardMobile";
 import DataTable from "../common/DataTable";
 import TableToolbar from "../common/TableToolbar";
-import { getRole } from "../../utils/userHelpers";
+import { getRole, getUserStatus, USER_STATUS_CHIP } from "../../utils/userHelpers";
+import { ROLE_CONFIG } from "../../utils/enums";
 
 const roleOptions = [
     { value: "", label: "Todos" },
-    { value: "EMPLOYEE", label: "Empleado" },
-    { value: "ADMIN", label: "Admin" },
+    { value: "EMPLOYEE", label: ROLE_CONFIG.EMPLOYEE.label },
+    { value: "ADMIN", label: ROLE_CONFIG.ADMIN.label },
 ];
 
 const actionLinkSx = (color) => ({
@@ -47,8 +49,11 @@ const UsersTable = ({ users, onEdit, title = "Usuarios" }) => {
                 sortOption={roleFilter}
                 onSortChange={setRoleFilter}
                 sortOptions={roleOptions}
+                sortLabel="Rol"
             />
-            <DataTable data={filteredUsers} itemsPerPage={5} columns={[
+            <DataTable data={filteredUsers} itemsPerPage={5}
+                mobileRenderer={(user) => <UserCardMobile key={user.id} user={user} onEdit={onEdit} />}
+                columns={[
                     {
                         header: "Nombre",
                         renderCell: (user) => (
@@ -66,7 +71,7 @@ const UsersTable = ({ users, onEdit, title = "Usuarios" }) => {
                         header: "Rol",
                         renderCell: (user) => (
                             <Chip
-                                label={getRole(user) === "ADMIN" ? "Admin" : "Empleado"}
+                                label={ROLE_CONFIG[getRole(user)].label}
                                 size="small"
                                 sx={{
                                     bgcolor: getRole(user) === "ADMIN" ? "status.open.bg" : "background.default",
@@ -83,11 +88,11 @@ const UsersTable = ({ users, onEdit, title = "Usuarios" }) => {
                         header: "Estado",
                         renderCell: (user) => (
                             <Chip
-                                label={user.isActive ? "Activo" : "Inactivo"}
+                                label={USER_STATUS_CHIP[getUserStatus(user)].label}
                                 size="small"
                                 sx={{
-                                    bgcolor: user.isActive ? "status.closed.bg" : "priority.urgent.bg",
-                                    color: user.isActive ? "status.closed.text" : "error.main",
+                                    bgcolor: USER_STATUS_CHIP[getUserStatus(user)].bgcolor,
+                                    color: USER_STATUS_CHIP[getUserStatus(user)].color,
                                 }}
                             />
                         ),

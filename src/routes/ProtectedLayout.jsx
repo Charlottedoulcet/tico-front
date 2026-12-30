@@ -4,10 +4,11 @@ import Box from "@mui/material/Box";
 import AppBar from "@mui/material/AppBar";
 import Toolbar from "@mui/material/Toolbar";
 import IconButton from "@mui/material/IconButton";
-import Typography from "@mui/material/Typography";
+import TicoLogo from "../components/common/TicoLogo";
 import MenuIcon from "@mui/icons-material/Menu";
 import Navbar from "../components/layout/Navbar";
 import TopBar from "../components/layout/TopBar";
+import { useAuth } from "../context/useAuth";
 
 const BREADCRUMBS_MAP = {
   "/my-tickets": [{ label: "Tickets" }, { label: "Mis tickets" }],
@@ -25,12 +26,13 @@ export default function ProtectedLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const location = useLocation(); 
+  const { hasRole } = useAuth();
   let currentBreadcrumbs = BREADCRUMBS_MAP[location.pathname] || [];
 
   const ticketDetailMatch = matchPath("/detail-ticket/:id", location.pathname);
   if (ticketDetailMatch) {
       const ticketId = ticketDetailMatch.params.id;
-      const lastPage = location.state?.fromPath || "/my-tickets";
+      const lastPage = location.state?.fromPath || (hasRole("ADMIN") ? "/all-tickets" : "/my-tickets");
       currentBreadcrumbs = [
           { label: "Volver a la lista", href: lastPage },
           { label: `TIC-${ticketId}` }
@@ -52,9 +54,7 @@ export default function ProtectedLayout() {
           <IconButton aria-label="Abrir menú" color="inherit" onClick={() => setMobileOpen(true)} sx={{ mr: 1 }}>
             <MenuIcon />
           </IconButton>
-          <Typography component="span" sx={{ fontWeight: 700, letterSpacing: "-0.3px" }}>
-            TICO
-          </Typography>
+          <TicoLogo variant="light" size={28} />
         </Toolbar>
       </AppBar>
 
@@ -63,7 +63,7 @@ export default function ProtectedLayout() {
       <Box component="main" sx={{ flex: 1, display: "flex", flexDirection: "column", mt: { xs: 8, md: 0 } }}>
         <TopBar breadcrumbs={currentBreadcrumbs} />
       
-        <Box sx={{ flex: 1, p: 3, overflow: "auto", mt: { xs: 8, md: 0 } }}>
+        <Box sx={{ flex: 1, p: 3, overflow: "auto" }}>
           <Outlet />
         </Box>
       </Box>

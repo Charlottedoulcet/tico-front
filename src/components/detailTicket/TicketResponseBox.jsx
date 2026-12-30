@@ -4,6 +4,8 @@ import { ticketMessageService } from "../../services/ticketMessageService";
 import{ useAuth } from "../../context/useAuth";
 import { useSnackbar } from "notistack";
 
+const MAX_LENGTH = 2000;
+
 const TicketResponseBox = ({ ticket, onMessageSent }) => {
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
@@ -14,8 +16,9 @@ const TicketResponseBox = ({ ticket, onMessageSent }) => {
   const ticketId = ticket?.id;
 
   const isAdmin = user?.roles?.includes("ROLE_ADMIN");
-  const isAssignedAdmin = isAdmin && ticket?.assignedToName === user?.name;
-  const isCreator = !isAdmin && ticket?.createdByName === user?.name;
+  const hasId = user?.id != null;
+  const isAssignedAdmin = isAdmin && hasId && ticket?.assignedToId != null && ticket.assignedToId === user.id;
+  const isCreator = !isAdmin && hasId && ticket?.createdById != null && ticket.createdById === user.id;
   const canRespond = isCreator || isAssignedAdmin;
  
 
@@ -40,7 +43,7 @@ const TicketResponseBox = ({ ticket, onMessageSent }) => {
       enqueueSnackbar("¡Mensaje enviado correctamente!", { variant: "success" });
       if (onMessageSent) onMessageSent();
     } catch (err) {
-      enqueueSnackbar(err.friendlyMessage, { variant: "error" });
+      enqueueSnackbar(err.friendlyMessage || "No se pudo enviar el mensaje. Inténtalo de nuevo.", { variant: "error" });
     } finally {
       setLoading(false);
     }
@@ -67,6 +70,8 @@ const TicketResponseBox = ({ ticket, onMessageSent }) => {
         fullWidth
         multiline
         rows={4}
+        slotProps={{ htmlInput: { "aria-label": "Respuesta al ticket", maxLength: MAX_LENGTH } }}
+        helperText={`${text.length}/${MAX_LENGTH}`}
         placeholder={isClosed ? "Conversación finalizada" : "Escribe una respuesta..."}
         value={text}
         onChange={(e) => setText(e.target.value)}

@@ -5,13 +5,13 @@ const PageHeader = ({ title, subtitle, actionText, onActionClick}) => {
   return (
     <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 4 }} component="header">
 
-      <Box>
-        <Typography variant="h1" gutterBottom sx={{ color: "text.primary", fontWeight: 700 }}>
+      <Box sx={{ minWidth: 0 }}>
+        <Typography variant="h1" gutterBottom sx={{ color: "text.primary", fontWeight: 700, overflowWrap: "anywhere" }}>
           {title}
         </Typography>
         
         {subtitle && (
-          <Typography variant="body1" sx={{ color: "text.secondary" }}>
+          <Typography variant="body1" sx={{ color: "text.secondary", overflowWrap: "anywhere" }}>
             {subtitle}
           </Typography>
         )}
