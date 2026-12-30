@@ -3,8 +3,8 @@ import { Box, Typography, Button } from "@mui/material";
 import { useAuth } from "../context/useAuth";
 
 export default function NotFoundPage() {
-  const { token, hasRole } = useAuth();
-  const home = !token ? "/login" : hasRole("ADMIN") ? "/all-tickets" : "/my-tickets";
+  const { user, hasRole } = useAuth();
+  const home = !user ? "/login" : hasRole("ADMIN") ? "/all-tickets" : "/my-tickets";
 
   return (
     <Box
