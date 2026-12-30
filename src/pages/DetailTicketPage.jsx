@@ -90,7 +90,7 @@ const DetailTicketContent = ({ id }) => {
 
           <Box sx={{ display: "flex", flexDirection: { xs: "column", md: "row" }, gap: 4, width: "100%" }}>
             
-            <Box sx={{ flex: { md: "0 0 75%" }, minWidth: 0 }}>
+            <Box sx={{ flex: { md: "1 1 0" }, minWidth: 0 }}>
               <Stack spacing={2}>
                 <TicketDescription description={ticket.description} createdAt={ticket.createdAt} />
                 {ticket.status === TICKET_STATUS.CLOSED && ticket.closingMessage?.trim() && (
@@ -104,7 +104,7 @@ const DetailTicketContent = ({ id }) => {
               </Stack>
             </Box>
 
-            <Box sx={{ flex: { md: "0 0 25%" }, minWidth: 0 }}>
+            <Box sx={{ flex: { md: "0 0 calc(25% - 8px)" }, minWidth: 0 }}>
               <TicketSidebar 
                 ticket={ticket} 
                 isAdmin={isAdmin} 

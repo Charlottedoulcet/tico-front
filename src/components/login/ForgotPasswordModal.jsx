@@ -44,7 +44,7 @@ export default function ForgotPasswordModal({ open, onClose, onSuccess }) {
   };
 
   return (
-    <Dialog open={open} onClose={handleClose} PaperProps={{ sx: { borderRadius: "14px", width: "400px" } }}>
+    <Dialog open={open} onClose={handleClose} slotProps={{ paper: { sx: { borderRadius: "14px", width: "100%", maxWidth: 400, m: 2 } } }}>
       <DialogTitle sx={{ fontSize: "16px", fontWeight: 700, color: "text.primary", pb: 0 }}>Recupera tu contraseña</DialogTitle>
       <DialogContent sx={{ pt: "12px !important" }}>
         

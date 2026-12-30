@@ -74,8 +74,10 @@ export default function AuthCodeForm({ title, buttonLabel, submitFn, resendFn, s
       sx={{
         bgcolor: "background.paper",
         borderRadius: "14px",
-        width: "420px",
-        p: "36px 32px",
+        width: "100%",
+        maxWidth: 420,
+        boxSizing: "border-box",
+        p: { xs: "28px 20px", sm: "36px 32px" },
         boxShadow: "0 4px 24px rgba(0,0,0,0.08)",
         border: (t) => `1px solid ${t.palette.border.soft}`,
       }}
