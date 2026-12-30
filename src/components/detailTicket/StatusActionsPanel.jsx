@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Paper, Typography, Stack, Button, Box } from "@mui/material";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import EnumChip from "../common/EnumChip";
@@ -20,11 +20,16 @@ const InfoRow = ({ label, value }) => (
 const StatusActionsPanel = ({ ticket, isAdmin, isAssignedToMe, isCreatorEmployee, onRefresh }) => {
     const [openCloseModal, setOpenCloseModal]         = useState(false);
     const [openReopenConfirm, setOpenReopenConfirm]   = useState(false);
+    const [reopening, setReopening]                 = useState(false);
+    const reopeningRef = useRef(false);
     const { enqueueSnackbar } = useSnackbar();
 
     const isClosed = ticket?.status === TICKET_STATUS.CLOSED;
 
     const handleReopen = async () => {
+        if (reopeningRef.current) return;
+        reopeningRef.current = true;
+        setReopening(true);
         setOpenReopenConfirm(false);
         try {
             await reopenTicket(ticket.id, ticket.version);
@@ -32,6 +37,9 @@ const StatusActionsPanel = ({ ticket, isAdmin, isAssignedToMe, isCreatorEmployee
             enqueueSnackbar("Ticket reabierto con éxito", { variant: "success" });
         } catch (error) {
         enqueueSnackbar(error.response?.status === 409 ? "El ticket ha cambiado. Recárgalo antes de guardar." : error.friendlyMessage || "Error al reabrir el ticket", { variant: "error" });
+        } finally {
+            reopeningRef.current = false;
+            setReopening(false);
         }
     };
 
@@ -116,6 +124,7 @@ const StatusActionsPanel = ({ ticket, isAdmin, isAssignedToMe, isCreatorEmployee
                 message="El ticket volverá a estar activo y se podrán enviar mensajes de nuevo."
                 confirmLabel="Confirmar"
                 confirmColor="success"
+                loading={reopening}
             />
         </>
     );

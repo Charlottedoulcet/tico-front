@@ -5,6 +5,8 @@ export const useLabelForm = ({ mode = "create", onSuccess, onError }) => {
     const [color, setColor] = useState("#f28a2e");
     const [error, setError] = useState("");
     const [isSuccess, setIsSuccess] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const submittingRef = useRef(false);
 
     const closeTimerRef = useRef(null);
 
@@ -35,6 +37,9 @@ export const useLabelForm = ({ mode = "create", onSuccess, onError }) => {
     }, []);
 
     const handleSubmit = useCallback(async (onClose, labelRef) => {
+        if (submittingRef.current) return;
+        submittingRef.current = true;
+        setIsSubmitting(true);
         try {
             if (mode === "create") {
                 await onSuccess({ name: name.trim(), color });
@@ -51,8 +56,11 @@ export const useLabelForm = ({ mode = "create", onSuccess, onError }) => {
                 : "No se pudo actualizar la etiqueta");
             setError(msg);
             onError?.(err);
+        } finally {
+            submittingRef.current = false;
+            if (mountedRef.current) setIsSubmitting(false);
         }
     }, [mode, name, color, onSuccess, onError]);
 
-    return { name, setName, color, setColor, error, setError, isSuccess, load, cancelClose, reset, handleSubmit };
+    return { name, setName, color, setColor, error, setError, isSuccess, isSubmitting, load, cancelClose, reset, handleSubmit };
 };
