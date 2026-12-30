@@ -10,8 +10,9 @@ export const markAsRead = async (notifId) => {
     const res = await api.put(`/api/notifications/${notifId}/read`);
     return res.data;
   } catch (error) {
-    // The back answers 404 when the notification was already read: same end state.
-    if (error?.response?.status === 404) return null;
+    // The back answers 404 when the notification was already read: same end
+    // state, but flagged so callers do not count it as a new change.
+    if (error?.response?.status === 404) return { alreadyRead: true };
     throw error;
   }
 };

@@ -194,3 +194,45 @@ describe("TopBar: cargar más tras marcar como leída", () => {
     expect(within(menu).queryAllByText("Notificación 3").length).toBeLessThanOrEqual(1);
   });
 });
+
+describe("TopBar: notificación ya leída en otro sitio", () => {
+  it("un 404 controlado no resta del contador ya correcto", async () => {
+    vi.clearAllMocks();
+    const user = userEvent.setup();
+    notificationService.getPaginatedNotifications.mockResolvedValue({ totalUnread: 2, content: [notif(1), notif(2)] });
+    notificationService.markAsRead.mockResolvedValue({ alreadyRead: true });
+    renderTopBar();
+
+    await user.click(await screen.findByRole("button", { name: "Notificaciones, 2 sin leer" }));
+    await user.click(within(await screen.findByRole("menu")).getByText("Notificación 1"));
+
+    expect(notificationService.markAsRead).toHaveBeenCalledWith(1);
+    expect(bell()).toHaveAccessibleName("Notificaciones, 2 sin leer");
+  });
+});
+
+describe("TopBar: StrictMode", () => {
+  it("carga la lista inicial aunque el primer efecto se cancele", async () => {
+    vi.clearAllMocks();
+    notificationService.getPaginatedNotifications.mockImplementation(
+      (page, size, signal) =>
+        new Promise((resolve, reject) => {
+          setTimeout(() => resolve({ totalUnread: 1, content: [notif(1)] }), 10);
+          signal?.addEventListener("abort", () =>
+            reject(Object.assign(new Error("canceled"), { name: "CanceledError" }))
+          );
+        })
+    );
+    render(
+      <React.StrictMode>
+        <ThemeProvider theme={theme}>
+          <MemoryRouter>
+            <TopBar breadcrumbs={["Inicio"]} />
+          </MemoryRouter>
+        </ThemeProvider>
+      </React.StrictMode>
+    );
+
+    expect(await screen.findByRole("button", { name: "Notificaciones, 1 sin leer" })).toBeInTheDocument();
+  });
+});

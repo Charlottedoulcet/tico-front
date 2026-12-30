@@ -28,9 +28,10 @@ const TopBar = ({ breadcrumbs = [] }) => {
   const handleReadAndGo = async (notificacion) => {
     handleClose();
     try {
-        await notificationService.markAsRead(notificacion.id);
+        const result = await notificationService.markAsRead(notificacion.id);
         reloadRangeRef.current = true;
-        if (!notificacion.read) setUnreadCount(prev => prev > 0 ? prev - 1 : 0);
+        // An already-read 404 changed nothing here: the count is already right.
+        if (!notificacion.read && !result?.alreadyRead) setUnreadCount(prev => prev > 0 ? prev - 1 : 0);
         setNotifications(prev => prev.map(n =>
             n.id === notificacion.id ? { ...n, read: true } : n
         ));
@@ -50,6 +51,9 @@ const TopBar = ({ breadcrumbs = [] }) => {
   // Set after a mark-as-read: the server offsets have shifted, so the next
   // page request reloads the whole loaded range instead of appending.
   const reloadRangeRef = useRef(false);
+  // Identifies the latest pagination request, so an aborted one cannot clear
+  // the in-flight state of its replacement.
+  const requestIdRef = useRef(0);
   // Menu scroll metrics taken just before items are added at the top.
   const scrollSnapshotRef = useRef(null);
   useEffect(() => {
@@ -69,6 +73,7 @@ const TopBar = ({ breadcrumbs = [] }) => {
 
   const fetchNotificationsPagination = useCallback(async (currentPage, signal) => {
     if (loadingRef.current || !hasMoreRef.current) return;
+    const requestId = ++requestIdRef.current;
     loadingRef.current = true;
     setLoading(true);
     setLoadError(false);
@@ -76,6 +81,7 @@ const TopBar = ({ breadcrumbs = [] }) => {
       const reload = reloadRangeRef.current && currentPage > 0;
       const size = reload ? (currentPage + 1) * 10 : 10;
       const data = await notificationService.getPaginatedNotifications(reload ? 0 : currentPage, size, signal);
+      if (requestIdRef.current !== requestId) return;
       setUnreadCount(data?.totalUnread ?? 0);
       const items = data?.content ?? [];
       if (reload) {
@@ -94,9 +100,18 @@ const TopBar = ({ breadcrumbs = [] }) => {
       if (error.name === 'CanceledError') return;
       setLoadError(true);
     } finally {
-      loadingRef.current = false;
-      setLoading(false);
+      if (requestIdRef.current === requestId) {
+        loadingRef.current = false;
+        setLoading(false);
+      }
     }
+  }, []);
+
+  // Release the in-flight guard so the next effect run (e.g. StrictMode's
+  // re-run) can start its own request; the aborted one becomes stale.
+  const releaseInFlight = useCallback(() => {
+    requestIdRef.current += 1;
+    loadingRef.current = false;
   }, []);
 
   const pollNotifications = useCallback(async () => {
@@ -147,9 +162,10 @@ const TopBar = ({ breadcrumbs = [] }) => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchNotificationsPagination(page, controller.signal);
     return () => {
-    controller.abort();
-  };
-  }, [page, fetchNotificationsPagination]);
+      controller.abort();
+      releaseInFlight();
+    };
+  }, [page, fetchNotificationsPagination, releaseInFlight]);
 
   useEffect(() => {
     let intervalId = null;

@@ -150,7 +150,7 @@ describe("services: cada función resuelve al cuerpo de la respuesta", () => {
 describe("notificationService.markAsRead: notificación ya leída", () => {
   it("trata un 404 como éxito", async () => {
     respond("put", "/api/notifications/3/read", { mensaje: "ya leída" }, { status: 404 });
-    await expect(notificationService.markAsRead(3)).resolves.not.toThrow();
+    await expect(notificationService.markAsRead(3)).resolves.toMatchObject({ alreadyRead: true });
   });
 
   it("un 500 sigue rechazando", async () => {
