@@ -17,6 +17,9 @@ const clearLegacySession = () => {
   }
 };
 
+// Name of the channel that tells the other tabs about a logout. It carries no data.
+const LOGOUT_CHANNEL = "logout";
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -41,6 +44,30 @@ export function AuthProvider({ children }) {
       });
   }, []);
 
+  // The channel is created in the effect and read from logout() through this ref.
+  const channelRef = useRef(null);
+
+  useEffect(() => {
+    // Best effort: a browser without BroadcastChannel keeps working without cross-tab sync.
+    if (typeof BroadcastChannel === "undefined") return undefined;
+    let channel;
+    try {
+      channel = new BroadcastChannel(LOGOUT_CHANNEL);
+    } catch {
+      return undefined;
+    }
+    // A signal from another tab only clears the local user: no server call, no re-broadcast.
+    channel.onmessage = () => {
+      sessionChanged.current = true;
+      setUser(null);
+    };
+    channelRef.current = channel;
+    return () => {
+      channelRef.current = null;
+      channel.close();
+    };
+  }, []);
+
   const login = useCallback(({ user: userData }) => {
     sessionChanged.current = true;
     clearLegacySession();
@@ -60,6 +87,11 @@ export function AuthProvider({ children }) {
     } finally {
       clearLegacySession();
       setUser(null);
+      try {
+        channelRef.current?.postMessage("logout");
+      } catch {
+        // The other tabs will notice on their next request.
+      }
     }
   }, []);
 

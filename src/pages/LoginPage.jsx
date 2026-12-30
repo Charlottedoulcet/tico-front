@@ -10,6 +10,7 @@ export default function LoginPage() {
   const [searchParams] = useSearchParams();
   const justActivated = searchParams.get("activated") === "1";
   const justReset = searchParams.get("reset") === "1";
+  const sessionExpired = searchParams.get("expired") === "1";
 
   if (user) {
     return <Navigate to={hasRole("ADMIN") ? "/all-tickets" : "/my-tickets"} replace />;
@@ -58,6 +59,11 @@ export default function LoginPage() {
           {justReset && (
             <Alert severity="success" sx={{ mb: 2, fontSize: "13px" }}>
               Contraseña actualizada. Ya puedes iniciar sesión.
+            </Alert>
+          )}
+          {sessionExpired && (
+            <Alert severity="warning" sx={{ mb: 2, fontSize: "13px" }}>
+              Tu sesión ha caducado.
             </Alert>
           )}
           <LoginForm />

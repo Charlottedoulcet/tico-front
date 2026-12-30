@@ -90,8 +90,11 @@ api.interceptors.response.use(
     const isLoginRequest = error.config?.url?.includes("/login");
     // /me answers 401 when there is no session: that is a normal state, not a reason to redirect.
     const isMeRequest = error.config?.url?.includes("/api/auth/me");
-    if (error.response?.status === 401 && !isLoginRequest && !isMeRequest) {
-      window.location.href = "/login";
+    // Public pages and their endpoints must not be interrupted by an old session cookie.
+    const isPublicPage = ["/activation", "/reset-password"].includes(window.location.pathname);
+    const isPublicRequest = CSRF_EXEMPT.some((prefix) => (error.config?.url ?? "").startsWith(prefix));
+    if (error.response?.status === 401 && !isLoginRequest && !isMeRequest && !isPublicPage && !isPublicRequest) {
+      window.location.href = "/login?expired=1";
     }
     // Un 403 no siempre significa que la sesión o el rol hayan caducado: el
     // backend también lo usa para reglas de negocio puntuales (p. ej. "no
