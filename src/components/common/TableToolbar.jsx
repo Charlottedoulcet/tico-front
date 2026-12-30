@@ -1,8 +1,10 @@
-import { Box, Typography, TextField, InputAdornment, Select, MenuItem, Link } from "@mui/material";
+import { useId } from "react";
+import { Box, Typography, TextField, InputAdornment, Select, MenuItem, Link, FormControl, InputLabel } from "@mui/material";
 import { Search as SearchIcon } from "@mui/icons-material";
 const TableToolbar = ({
     title, showFilter = false, searchQuery = "", onSearchChange, searchPlaceholder = "Buscar...", searchLabel = searchPlaceholder,
     sortOption = "", onSortChange, sortOptions = [], sortLabel = "Filtrar"}) => {
+    const sortId = useId();
     return (
         <Box component="header" sx={{ px: 3, py: 2, display: "flex", flexDirection: { xs: 'column', sm: 'row' }, justifyContent: "space-between", alignItems: { xs: 'flex-start', sm: 'center' }, gap: 2, borderBottom: "1px solid", borderColor: "border.soft" }}>
             <Typography variant="h2" sx={{ fontSize: '1.1rem', color: 'text.primary', fontWeight: 700 }}>
@@ -28,17 +30,20 @@ const TableToolbar = ({
                         sx={{ minWidth: { xs: 0, sm: 200 } }}
                     />
                     {sortOptions.length > 0 && (
-                        <Select
-                            size="small"
-                            value={sortOption}
-                            onChange={(e) => onSortChange(e.target.value)}
-                            sx={{ fontSize: "12px", minWidth: { xs: 0, sm: 150 } }}
-                            inputProps={{ "aria-label": sortLabel }}
-                        >
-                            {sortOptions.map((opt) => (
-                                <MenuItem key={opt.value} value={opt.value}>{opt.label}</MenuItem>
-                            ))}
-                        </Select>
+                        <FormControl size="small" sx={{ minWidth: { xs: 0, sm: 150 } }}>
+                            <InputLabel id={`${sortId}-label`}>{sortLabel}</InputLabel>
+                            <Select
+                                labelId={`${sortId}-label`}
+                                label={sortLabel}
+                                value={sortOption}
+                                onChange={(e) => onSortChange(e.target.value)}
+                                sx={{ fontSize: "12px" }}
+                            >
+                                {sortOptions.map((opt) => (
+                                    <MenuItem key={opt.value} value={opt.value}>{opt.label}</MenuItem>
+                                ))}
+                            </Select>
+                        </FormControl>
                     )}
                 </Box>
             ) : (null)

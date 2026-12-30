@@ -119,7 +119,7 @@ export default function AuthCodeForm({ title, buttonLabel, submitFn, resendFn, s
           {title}
         </Box>
         <Box component="p" sx={{ fontSize: "13px", color: "text.secondary", mt: "6px", lineHeight: 1.5 }}>
-          Introduce el código de 6 dígitos enviado a<br />
+          Introduce el código de 6 caracteres enviado a<br />
           <Box component="strong" sx={{ color: "text.primary" }}>
             {email}
           </Box>

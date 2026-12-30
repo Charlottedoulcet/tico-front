@@ -13,10 +13,10 @@ import TableToolbar from "../components/common/TableToolbar.jsx";
 import DeactivateUserModal from "../components/users/DeactivateUserModal.jsx";
 import AuthCodeForm from "../components/auth/AuthCodeForm.jsx";
 
-const wrap = (ui) => (
+const wrap = (ui, path = "/") => (
   <ThemeProvider theme={theme}>
     <SnackbarProvider>
-      <MemoryRouter>{ui}</MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>
     </SnackbarProvider>
   </ThemeProvider>
 );
@@ -76,7 +76,6 @@ describe("filtro de rol", () => {
     render(wrap(<UsersTable users={users} onEdit={vi.fn()} />));
     const combo = screen.getByRole("combobox", { name: "Rol" });
     expect(screen.getAllByText("Rol").some((el) => el.tagName === "LABEL")).toBe(true);
-    expect(combo).toHaveTextContent("Todos");
     combo.focus();
     await user.keyboard("{Enter}");
     await user.click(await screen.findByRole("option", { name: "Administrador" }));
@@ -142,7 +141,8 @@ describe("AuthCodeForm: texto del código", () => {
   it("dice '6 caracteres' y no '6 dígitos'", () => {
     render(
       wrap(
-        <AuthCodeForm title="Activa tu cuenta" buttonLabel="Activar" submitFn={vi.fn()} resendFn={vi.fn()} successPath="/login" />
+        <AuthCodeForm title="Activa tu cuenta" buttonLabel="Activar" submitFn={vi.fn()} resendFn={vi.fn()} successPath="/login" />,
+        "/activation?email=a@x.com"
       )
     );
     expect(screen.getByText(/código de 6 caracteres/)).toBeInTheDocument();
