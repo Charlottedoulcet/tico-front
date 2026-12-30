@@ -1,8 +1,8 @@
-import { Paper, Box, CircularProgress, TableContainer, Table, TableHead, TableRow, TableCell, TableBody, Pagination } from "@mui/material";
+import { Paper, Box, Typography, CircularProgress, TableContainer, Table, TableHead, TableRow, TableCell, TableBody, Pagination } from "@mui/material";
 import React, { useState } from "react";
 
 // Server mode: pass page (1-based), totalElements and onPageChange; data is already the visible page.
-const DataTable = ({ columns, data, mobileRenderer, itemsPerPage, resetKey = data, page, totalElements, onPageChange, loading = false }) => {
+const DataTable = ({ columns, data, mobileRenderer, itemsPerPage, resetKey = data, page, totalElements, onPageChange, loading = false, emptyMessage = "No hay resultados" }) => {
   const isServerMode = totalElements !== undefined;
   const [currentPage, setCurrentPage] = useState(1);
   // Vuelve a la página 1 cuando cambia resetKey (por defecto el dataset: nuevo filtro/búsqueda),
@@ -21,11 +21,18 @@ const DataTable = ({ columns, data, mobileRenderer, itemsPerPage, resetKey = dat
       : data;
   // While loading, rows of an earlier request are hidden; the paginator stays.
   const visibleData = loading ? [] : pageData;
+  const showEmpty = !loading && visibleData.length === 0;
+  const emptyText = (
+    <Typography variant="body2" color="text.secondary" sx={{ fontStyle: "italic", textAlign: "center", py: 3 }}>
+      {emptyMessage}
+    </Typography>
+  );
   return (
     <Box sx={{ width: '100%' }}>
       {mobileRenderer && (
         <Box sx={{ display: { xs: 'block', sm: 'none' }, p: 2 }}>
           {visibleData.map((row, index) => mobileRenderer(row, index))}
+          {showEmpty && emptyText}
         </Box>
       )}
       <TableContainer sx={{ display: { xs: 'none', sm: 'block' }, overflowX: 'auto' }}>
@@ -56,6 +63,9 @@ const DataTable = ({ columns, data, mobileRenderer, itemsPerPage, resetKey = dat
               </TableBody>
           </Table>
       </TableContainer>
+      {showEmpty && (
+          <Box sx={{ display: { xs: 'none', sm: 'block' } }}>{emptyText}</Box>
+      )}
       {loading && (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
               <CircularProgress size={28} aria-label="Cargando" />

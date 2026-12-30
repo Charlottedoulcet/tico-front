@@ -3,6 +3,7 @@ import { Typography, TextField, Button, Alert, Checkbox, FormControlLabel, Box, 
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import AppModal from "../common/AppModal";
 import { getRole } from "../../utils/userHelpers";
+import { pluralize } from "../../utils/pluralize";
 
 const DeactivateUserModal = ({ open, onClose, user, onDeactivate }) => {
     const [reassignEmail, setReassignEmail] = useState("");
@@ -76,15 +77,15 @@ const DeactivateUserModal = ({ open, onClose, user, onDeactivate }) => {
                 getRole(user) === "ADMIN" ? (
                 <>
                     <Alert severity="warning" icon={<WarningAmberIcon fontSize="small" />} sx={{ mb: 2 }}>
-                        Este administrador tiene <strong>{user.openTickets} tickets pendientes sin cerrar</strong>. Debes
-                        reasignarlos a otro empleado para poder desactivarlo.
+                        Este administrador tiene <strong>{user.openTickets} {pluralize(user.openTickets, "ticket pendiente", "tickets pendientes")} sin cerrar</strong>. Debes
+                        reasignarlos a otro administrador para poder desactivarlo.
                     </Alert>
                     <Typography variant="body2" sx={{ fontWeight: 600, mb: 1 }}>
                         Email del administrador que recibirá los tickets
                     </Typography>
                     <TextField
                         fullWidth size="small"
-                        placeholder="empleado@cohispania.com"
+                        placeholder="admin@cohispania.com"
                         slotProps={{ htmlInput: { "aria-label": "Email del administrador que recibirá los tickets", "aria-describedby": error ? "deactivate-error" : undefined } }}
                         value={reassignEmail}
                         onChange={(e) => { setReassignEmail(e.target.value); setError(""); }}
@@ -95,7 +96,7 @@ const DeactivateUserModal = ({ open, onClose, user, onDeactivate }) => {
             ) : (
                 <>
                         <Alert severity="info" sx={{ mb: 2 }}>
-                            Este empleado reportó <strong>{user.openTickets} tickets</strong> que aún no se han resuelto.
+                            Este empleado reportó <strong>{user.openTickets} {pluralize(user.openTickets, "ticket", "tickets")}</strong> que aún {pluralize(user.openTickets, "no se ha resuelto", "no se han resuelto")}.
                         </Alert>
                         
                         <FormControlLabel

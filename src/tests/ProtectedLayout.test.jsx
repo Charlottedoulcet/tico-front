@@ -71,6 +71,19 @@ describe("ProtectedLayout", () => {
     expect(parseFloat(ruleValue(inner, "margin-top", true) ?? "0")).toBe(0);
   });
 
+  it("en móvil el logo TICO está junto al botón de menú, con tamaño y color legibles", () => {
+    renderLayout();
+    const menu = screen.getByRole("button", { name: "Abrir menú" });
+    const logo = screen.getByRole("img", { name: "Tico" });
+    expect(menu.parentElement).toContainElement(logo);
+
+    // The logo letters use the light variant, readable on navbar.bg, and a real size.
+    const letters = logo.firstElementChild;
+    expect(letters).toHaveTextContent("Tic");
+    expect(letters).toHaveStyle({ color: theme.palette.secondary.contrastText });
+    expect(parseFloat(ruleValue(letters, "font-size", false))).toBeGreaterThanOrEqual(24);
+  });
+
   describe("Volver a la lista", () => {
     beforeEach(() => {
       mockAdmin = false;

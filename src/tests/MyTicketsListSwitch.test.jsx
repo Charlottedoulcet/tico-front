@@ -187,6 +187,13 @@ describe("MyTickets: paginación en el servidor", () => {
     expect(screen.queryByRole("button", { name: /page/ })).not.toBeInTheDocument();
     expect(cardValue("Abiertos")).toHaveTextContent("0");
   });
+
+  it("el subtítulo usa el singular con 1 ticket activo", async () => {
+    ticketService.getMyTickets.mockImplementation(serve([makeTicket(1, "Solo uno")]));
+    renderPage("/");
+
+    expect(await screen.findByText("1 ticket activo · 0 cerrados")).toBeInTheDocument();
+  });
 });
 
 describe("MyTickets: búsqueda en el servidor", () => {
@@ -207,6 +214,17 @@ describe("MyTickets: búsqueda en el servidor", () => {
     expect(within(activeSection()).queryByText("Ticket 11")).not.toBeInTheDocument();
     expect(tableReqs("getMyTickets", "CLOSED").every((p) => p.search === undefined)).toBe(true);
     expect(cardReqs("getMyTickets").every((p) => p.search === undefined)).toBe(true);
+  });
+
+  it("una búsqueda sin coincidencias muestra 'No hay resultados' en los tickets activos", async () => {
+    const user = userEvent.setup();
+    renderPage("/");
+    await screen.findAllByText("Ticket 1");
+    expect(within(activeSection()).queryByText("No hay resultados")).not.toBeInTheDocument();
+
+    await user.type(searchBox(), "zzzz");
+
+    expect((await within(activeSection()).findAllByText("No hay resultados")).length).toBeGreaterThan(0);
   });
 
   it("encuentra por ID un ticket que no está en la página actual", async () => {

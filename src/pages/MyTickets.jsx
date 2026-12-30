@@ -1,5 +1,6 @@
 import { Box, Button } from "@mui/material";
 import { useNavigate } from "react-router-dom";
+import { pluralize } from "../utils/pluralize";
 import React, { useCallback, useEffect, useState } from "react";
 import { ticketService } from "../services/ticketService";
 import PageHeader from "../components/common/PageHeader";
@@ -131,7 +132,7 @@ const MyTicketsContent = ({ viewType = "default" }) => {
         <>
           <PageHeader
             title={currentTitle}
-            subtitle={isAll ? "Panel de administración · gestión global de incidencias" : `${active.total} tickets activos · ${closed.total} cerrados`}
+            subtitle={isAll ? "Panel de administración · gestión global de incidencias" : `${active.total} ${pluralize(active.total, "ticket activo", "tickets activos")} · ${closed.total} cerrados`}
             actionText={buttonText}
             onActionClick={() => navigate("/tickets")}
           />

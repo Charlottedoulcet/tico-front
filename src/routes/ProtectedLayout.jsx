@@ -4,7 +4,7 @@ import Box from "@mui/material/Box";
 import AppBar from "@mui/material/AppBar";
 import Toolbar from "@mui/material/Toolbar";
 import IconButton from "@mui/material/IconButton";
-import Typography from "@mui/material/Typography";
+import TicoLogo from "../components/common/TicoLogo";
 import MenuIcon from "@mui/icons-material/Menu";
 import Navbar from "../components/layout/Navbar";
 import TopBar from "../components/layout/TopBar";
@@ -54,9 +54,7 @@ export default function ProtectedLayout() {
           <IconButton aria-label="Abrir menú" color="inherit" onClick={() => setMobileOpen(true)} sx={{ mr: 1 }}>
             <MenuIcon />
           </IconButton>
-          <Typography component="span" sx={{ fontWeight: 700, letterSpacing: "-0.3px" }}>
-            TICO
-          </Typography>
+          <TicoLogo variant="light" size={28} />
         </Toolbar>
       </AppBar>
 
