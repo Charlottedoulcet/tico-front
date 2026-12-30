@@ -4,6 +4,7 @@ import Button from "@mui/material/Button";
 import Snackbar from "@mui/material/Snackbar";
 import { AuthContext } from "./authContext";
 import * as authService from "../services/authService";
+import { resetCsrfToken } from "../services/api";
 
 // Keys written by the old localStorage-based session. The session now lives in an
 // HttpOnly cookie, so any leftover token or user data is removed, never read.
@@ -17,7 +18,8 @@ const clearLegacySession = () => {
   }
 };
 
-// Name of the channel that tells the other tabs about a logout. It carries no data.
+// Name of the channel that tells the other tabs about a logout.
+// Messages are only a status: "logout" (server confirmed) or "logout-failed". No user data.
 const LOGOUT_CHANNEL = "logout";
 
 export function AuthProvider({ children }) {
@@ -57,8 +59,11 @@ export function AuthProvider({ children }) {
       return undefined;
     }
     // A signal from another tab only clears the local user: no server call, no re-broadcast.
-    channel.onmessage = () => {
+    channel.onmessage = (event) => {
       sessionChanged.current = true;
+      // Cancel writes waiting for /csrf and ignore late answers of the old session.
+      resetCsrfToken();
+      setLogoutFailed(event.data === "logout-failed");
       setUser(null);
     };
     channelRef.current = channel;
@@ -78,17 +83,19 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(async () => {
     sessionChanged.current = true;
+    let failed = false;
     try {
       await authService.logout();
       setLogoutFailed(false);
     } catch {
       // The user is still cleared locally, but they are told the server session may be open.
+      failed = true;
       setLogoutFailed(true);
     } finally {
       clearLegacySession();
       setUser(null);
       try {
-        channelRef.current?.postMessage("logout");
+        channelRef.current?.postMessage(failed ? "logout-failed" : "logout");
       } catch {
         // The other tabs will notice on their next request.
       }

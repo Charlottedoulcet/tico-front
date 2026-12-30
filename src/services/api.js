@@ -60,6 +60,8 @@ const CSRF_EXEMPT = ["/login", "/api/activation/", "/api/auth/password/"];
 
 api.interceptors.request.use(async (config) => {
   const url = config.url ?? "";
+  // Remember which session this request belongs to (a /csrf request already carries it).
+  config.csrfGeneration ??= csrfGeneration;
   const needsCsrf = UNSAFE_METHODS.includes((config.method ?? "get").toLowerCase()) && !CSRF_EXEMPT.some((prefix) => url.startsWith(prefix));
   if (needsCsrf) {
     config.headers["X-CSRF-TOKEN"] = await getCsrfToken();
@@ -71,7 +73,7 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (axios.isCancel(error)) return Promise.reject(error);
-    // A late answer of an old session's /csrf must not redirect the user who just logged in.
+    // A late answer of an old session (any request, including /csrf) must not redirect the user who just logged in.
     const generation = error.config?.csrfGeneration;
     if (generation !== undefined && generation !== csrfGeneration) return Promise.reject(error);
 

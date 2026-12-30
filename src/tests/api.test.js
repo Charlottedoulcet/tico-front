@@ -95,6 +95,30 @@ describe("api.js: cookie de sesión y CSRF", () => {
     expect(lastTo("POST", "/api/tickets")).toBeUndefined();
   });
 
+  it("un 401 tardío de una petición de una sesión anterior no redirige a /login?expired=1", async () => {
+    let release;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    let reached = false;
+    server.use(
+      http.get(`${BASE}/api/tickets`, async () => {
+        reached = true;
+        await gate;
+        return new HttpResponse(null, { status: 401 });
+      }),
+    );
+    const inFlight = api.get("/api/tickets").catch((error) => error);
+    await vi.waitFor(() => expect(reached).toBe(true));
+    vi.stubGlobal("location", { href: "", pathname: "/my-tickets" });
+
+    resetCsrfToken();
+    release();
+
+    await inFlight;
+    expect(window.location.href).toBe("");
+  });
+
   it("ninguna petición lleva Authorization, aunque haya un token antiguo en localStorage, y se envían con credenciales", async () => {
     localStorage.setItem("token", "viejo");
     await api.get("/api/tickets");

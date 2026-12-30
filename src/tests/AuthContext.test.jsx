@@ -2,7 +2,15 @@ import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, act, waitFor, within } from "@testing-library/react";
 import { AuthProvider } from "../context/AuthContext.jsx";
+import { MemoryRouter, Routes, Route } from "react-router-dom";
+import { ThemeProvider } from "@mui/material/styles";
+import theme from "../styles/theme.js";
+import ProtectedRoute from "../routes/ProtectedRoute.jsx";
+import LoginPage from "../pages/LoginPage.jsx";
 import { useAuth } from "../context/useAuth.js";
+import { resetCsrfToken } from "../services/api.js";
+
+vi.mock("../services/api.js", () => ({ resetCsrfToken: vi.fn() }));
 
 vi.mock("../services/authService.js", () => ({
   fetchCurrentUser: vi.fn(),
@@ -302,5 +310,66 @@ describe("AuthContext: cierre de sesión entre pestañas", () => {
       screen.getByText("login").click();
     });
     expect(screen.getByTestId("user").textContent).toBe("Ana");
+  });
+
+  it("al recibir la señal se descarta el token CSRF para cancelar escrituras pendientes", async () => {
+    const a = await renderTab();
+    await renderTab();
+    resetCsrfToken.mockClear();
+
+    await act(async () => {
+      a.tab.getByText("logout").click();
+    });
+    await act(async () => {});
+
+    expect(resetCsrfToken).toHaveBeenCalledTimes(1);
+  });
+
+  it("si el servidor no confirma el logout, las otras pestañas avisan de que la sesión puede seguir activa", async () => {
+    authService.logout.mockRejectedValue({ response: { status: 500 } });
+    const a = await renderTab();
+    const b = await renderTab();
+
+    await act(async () => {
+      a.tab.getByText("logout").click();
+    });
+    await act(async () => {});
+
+    expect(b.tab.getByTestId("user").textContent).toBe("null");
+    expect(screen.getAllByText(/Es posible que siga activa/).length).toBe(2);
+    expect(posted).toEqual(["logout-failed"]);
+  });
+
+  it("una página protegida abierta redirige a /login sin aviso de sesión caducada tras el logout de otra pestaña", async () => {
+    const a = await renderTab();
+    authService.fetchCurrentUser.mockResolvedValue(ANA);
+    render(
+      <ThemeProvider theme={theme}>
+        <MemoryRouter initialEntries={["/"]}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/login" element={<LoginPage />} />
+              <Route
+                path="/"
+                element={
+                  <ProtectedRoute>
+                    <h1>Contenido protegido</h1>
+                  </ProtectedRoute>
+                }
+              />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      </ThemeProvider>,
+    );
+    expect(await screen.findByRole("heading", { name: "Contenido protegido" })).toBeInTheDocument();
+
+    await act(async () => {
+      a.tab.getByText("logout").click();
+    });
+
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Contenido protegido" })).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: /iniciar sesión|entrar/i })).toBeInTheDocument();
+    expect(screen.queryByText("Tu sesión ha caducado.")).not.toBeInTheDocument();
   });
 });
