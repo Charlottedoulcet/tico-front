@@ -10,8 +10,8 @@ import UserForm from "../components/users/UserForm.jsx";
 
 const renderUi = (ui) => render(<ThemeProvider theme={theme}>{ui}</ThemeProvider>);
 
-const employee = { id: 1, name: "Ana Pérez", email: "ana@tico.com", roles: ["ROLE_EMPLOYEE"], isActive: true };
-const admin = { id: 2, name: "Beto Ruiz", email: "beto@tico.com", roles: ["ROLE_ADMIN"], isActive: true };
+const employee = { id: 1, name: "Ana Pérez", email: "ana@tico.com", roles: ["ROLE_EMPLOYEE"], isActive: true, deactivated: false };
+const admin = { id: 2, name: "Beto Ruiz", email: "beto@tico.com", roles: ["ROLE_ADMIN"], isActive: true, deactivated: false };
 
 describe("etiquetas de rol", () => {
   it("UsersTable: chips y opciones del filtro dicen Administrador y Empleado", async () => {

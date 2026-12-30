@@ -7,7 +7,7 @@ import UserAvatar from "../common/UserAvatar";
 import UserCardMobile from "./UserCardMobile";
 import DataTable from "../common/DataTable";
 import TableToolbar from "../common/TableToolbar";
-import { getRole } from "../../utils/userHelpers";
+import { getRole, getUserStatus, USER_STATUS_CHIP } from "../../utils/userHelpers";
 import { ROLE_CONFIG } from "../../utils/enums";
 
 const roleOptions = [
@@ -88,11 +88,11 @@ const UsersTable = ({ users, onEdit, title = "Usuarios" }) => {
                         header: "Estado",
                         renderCell: (user) => (
                             <Chip
-                                label={user.isActive ? "Activo" : "Inactivo"}
+                                label={USER_STATUS_CHIP[getUserStatus(user)].label}
                                 size="small"
                                 sx={{
-                                    bgcolor: user.isActive ? "status.closed.bg" : "priority.urgent.bg",
-                                    color: user.isActive ? "status.closed.text" : "error.main",
+                                    bgcolor: USER_STATUS_CHIP[getUserStatus(user)].bgcolor,
+                                    color: USER_STATUS_CHIP[getUserStatus(user)].color,
                                 }}
                             />
                         ),
