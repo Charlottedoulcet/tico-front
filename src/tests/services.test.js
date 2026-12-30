@@ -13,7 +13,9 @@ const BASE = "http://localhost:8080";
 const BODY = { id: 7, marker: "body" };
 const page = (content) => ({ content, totalElements: content.length });
 
-const server = setupServer();
+const server = setupServer(
+  http.get(`${BASE}/api/auth/csrf`, () => HttpResponse.json({ token: "csrf-test", headerName: "X-CSRF-TOKEN" })),
+);
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => server.resetHandlers());
@@ -110,17 +112,33 @@ describe("services: cada función resuelve al cuerpo de la respuesta", () => {
     expect(result?.headers).toBeUndefined();
   });
 
-  it("login resuelve a { token, user } con el token sin Bearer", async () => {
-    respond(
-      "post",
-      "/login",
-      { userId: 1, name: "Ana", email: "ana@test.com", roles: ["ROLE_ADMIN"] },
-      { headers: { Authorization: "Bearer tok123" } },
-    );
+  it("login resuelve a { user } sin token", async () => {
+    respond("post", "/login", { userId: 1, name: "Ana", email: "ana@test.com", roles: ["ROLE_ADMIN"] });
     await expect(authService.login({ email: "ana@test.com", password: "x" })).resolves.toEqual({
-      token: "tok123",
       user: { id: 1, name: "Ana", email: "ana@test.com", roles: ["ROLE_ADMIN"] },
     });
+  });
+
+  it("fetchCurrentUser lee /api/auth/me con el mismo mapeo", async () => {
+    respond("get", "/api/auth/me", { userId: 3, name: "Luis", email: "l@test.com", roles: ["ROLE_EMPLOYEE"] });
+    await expect(authService.fetchCurrentUser()).resolves.toEqual({
+      id: 3,
+      name: "Luis",
+      email: "l@test.com",
+      roles: ["ROLE_EMPLOYEE"],
+    });
+  });
+
+  it("logout hace POST a /api/auth/logout", async () => {
+    let called = false;
+    server.use(
+      http.post(`${BASE}/api/auth/logout`, () => {
+        called = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    await authService.logout();
+    expect(called).toBe(true);
   });
 
   it("un fallo sigue rechazando con el error de axios con friendlyMessage", async () => {

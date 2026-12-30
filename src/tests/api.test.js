@@ -1,120 +1,160 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, afterAll } from "vitest";
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
 import { api } from "../services/api.js";
+import * as authService from "../services/authService.js";
 
-describe("Interceptores Axios - api.js", () => {
-  let reqFulfilled;
-  let resFulfilled;
+const BASE = "http://localhost:8080";
+const USER_BODY = { userId: 1, name: "Ana", email: "ana@test.com", roles: ["ROLE_ADMIN"] };
+
+let csrfValue;
+let csrfCalls;
+let seen;
+
+const server = setupServer(
+  http.get(`${BASE}/api/auth/csrf`, ({ request }) => {
+    csrfCalls += 1;
+    seen.push(request);
+    return HttpResponse.json({ token: csrfValue, headerName: "X-CSRF-TOKEN" });
+  }),
+  http.all(`${BASE}/api/*`, ({ request }) => {
+    seen.push(request);
+    return HttpResponse.json({ ok: true });
+  }),
+  http.post(`${BASE}/login`, ({ request }) => {
+    seen.push(request);
+    return HttpResponse.json(USER_BODY);
+  }),
+);
+
+beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+afterAll(() => server.close());
+
+const lastTo = (method, path) =>
+  [...seen].reverse().find((r) => r.method === method && new URL(r.url).pathname === path);
+
+describe("api.js: cookie de sesión y CSRF", () => {
+  beforeEach(() => {
+    csrfValue = "csrf-1";
+    csrfCalls = 0;
+    seen = [];
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    server.resetHandlers();
+  });
+
+  it("ninguna petición lleva Authorization, aunque haya un token antiguo en localStorage, y se envían con credenciales", async () => {
+    localStorage.setItem("token", "viejo");
+    await api.get("/api/tickets");
+    await api.post("/api/tickets", { title: "x" });
+    await authService.login({ email: "a@b.c", password: "x" });
+
+    expect(seen.length).toBeGreaterThan(0);
+    for (const req of seen) {
+      expect(req.headers.get("authorization")).toBeNull();
+      expect(req.credentials).toBe("include");
+    }
+  });
+
+  it.each(["post", "put", "patch", "delete"])("%s a un endpoint protegido envía X-CSRF-TOKEN con el valor de /csrf", async (method) => {
+    await api[method]("/api/tickets/1", method === "delete" ? undefined : { a: 1 });
+    expect(lastTo(method.toUpperCase(), "/api/tickets/1").headers.get("x-csrf-token")).toBe("csrf-1");
+  });
+
+  it("GET no envía X-CSRF-TOKEN ni pide /csrf", async () => {
+    await api.get("/api/tickets");
+    expect(lastTo("GET", "/api/tickets").headers.get("x-csrf-token")).toBeNull();
+    expect(csrfCalls).toBe(0);
+  });
+
+  it.each([
+    ["/login"],
+    ["/api/activation/activate"],
+    ["/api/activation/resend"],
+    ["/api/auth/password/request"],
+    ["/api/auth/password/confirm"],
+  ])("POST %s no pide /csrf y no lleva X-CSRF-TOKEN", async (path) => {
+    await api.post(path, {});
+    expect(csrfCalls).toBe(0);
+    expect(lastTo("POST", path).headers.get("x-csrf-token")).toBeNull();
+  });
+
+  it("el valor CSRF no se guarda en localStorage", async () => {
+    const setItem = vi.spyOn(localStorage, "setItem");
+    await api.post("/api/tickets", {});
+    expect(setItem).not.toHaveBeenCalled();
+    setItem.mockRestore();
+  });
+
+  it("tras un nuevo login se pide /csrf otra vez y se usa el nuevo valor", async () => {
+    await api.post("/api/tickets", {});
+    expect(lastTo("POST", "/api/tickets").headers.get("x-csrf-token")).toBe("csrf-1");
+
+    csrfValue = "csrf-2";
+    await authService.login({ email: "a@b.c", password: "x" });
+    await api.post("/api/tickets", {});
+    expect(lastTo("POST", "/api/tickets").headers.get("x-csrf-token")).toBe("csrf-2");
+  });
+});
+
+describe("api.js: errores de sesión", () => {
   let resRejected;
 
   beforeEach(() => {
     localStorage.clear();
     vi.stubGlobal("location", { href: "" });
-
-    reqFulfilled = api.interceptors.request.handlers[0].fulfilled;
-    resFulfilled = api.interceptors.response.handlers[0].fulfilled;
     resRejected = api.interceptors.response.handlers[0].rejected;
-
-    delete api.defaults.headers.common["Authorization"];
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
-  it("inyecta Authorization: Bearer <token> si hay token en localStorage", () => {
-    localStorage.setItem("token", "mitoken123");
-    const config = { headers: {} };
-    const result = reqFulfilled(config);
-    expect(result.headers.Authorization).toBe("Bearer mitoken123");
-  });
-
-  it("no añade Authorization si no hay token en localStorage", () => {
-    const config = { headers: {} };
-    const result = reqFulfilled(config);
-    expect(result.headers.Authorization).toBeUndefined();
-  });
-
-  it("actualiza el token en localStorage si la respuesta trae nuevo header Authorization", () => {
-    const response = { headers: { authorization: "Bearer nuevotoken456" } };
-    resFulfilled(response);
-    expect(localStorage.getItem("token")).toBe("nuevotoken456");
-    expect(api.defaults.headers.common["Authorization"]).toBe("Bearer nuevotoken456");
-  });
-
-  it("no modifica el token si la respuesta no trae header Authorization", () => {
-    localStorage.setItem("token", "tokenexistente");
-    resFulfilled({ headers: {} });
-    expect(localStorage.getItem("token")).toBe("tokenexistente");
-  });
-
-  it("error 401 limpia localStorage y redirige a /login", async () => {
-    localStorage.setItem("token", "test");
-    localStorage.setItem("user", JSON.stringify({ id: 1 }));
-
-    const error = {
-      response: { status: 401, data: {} },
-      config: { url: "/tickets" },
-    };
+  it("401 en una llamada normal redirige a /login sin tocar localStorage", async () => {
+    const setItem = vi.spyOn(localStorage, "setItem");
+    const removeItem = vi.spyOn(localStorage, "removeItem");
+    const error = { response: { status: 401, data: {} }, config: { url: "/api/tickets" } };
 
     await expect(resRejected(error)).rejects.toBeDefined();
 
-    expect(localStorage.getItem("token")).toBeNull();
-    expect(localStorage.getItem("user")).toBeNull();
     expect(window.location.href).toBe("/login");
+    expect(setItem).not.toHaveBeenCalled();
+    expect(removeItem).not.toHaveBeenCalled();
   });
 
-  it("error 401 en /login no redirige para evitar bucle", async () => {
-    const error = {
-      response: { status: 401, data: {} },
-      config: { url: "/login" },
-    };
-
+  it("401 en /login no redirige", async () => {
+    const error = { response: { status: 401, data: {} }, config: { url: "/login" } };
     await expect(resRejected(error)).rejects.toBeDefined();
     expect(window.location.href).toBe("");
   });
 
-  it("error 403 con code SESSION_FORBIDDEN limpia localStorage y redirige a /login?roleChanged=1", async () => {
-    localStorage.setItem("token", "test");
-    localStorage.setItem("user", JSON.stringify({ id: 1 }));
-
-    const error = {
-      response: { status: 403, data: { code: "SESSION_FORBIDDEN" } },
-      config: { url: "/admin" },
-    };
-
+  it("401 en /api/auth/me no redirige, para evitar un bucle en /login", async () => {
+    const error = { response: { status: 401, data: {} }, config: { url: "/api/auth/me" } };
     await expect(resRejected(error)).rejects.toBeDefined();
-
-    expect(localStorage.getItem("token")).toBeNull();
-    expect(localStorage.getItem("user")).toBeNull();
-    expect(window.location.href).toBe("/login?roleChanged=1");
+    expect(window.location.href).toBe("");
   });
 
-  it("error 403 de una regla de negocio (sin code SESSION_FORBIDDEN) NO cierra la sesión", async () => {
-    localStorage.setItem("token", "test");
-    localStorage.setItem("user", JSON.stringify({ id: 1 }));
-
-    const error = {
-      response: { status: 403, data: { code: "ACTION_FORBIDDEN", mensaje: "Solo el creador del ticket puede responder en él" } },
-      config: { url: "/tickets/5/messages" },
-    };
-
+  it("403 SESSION_FORBIDDEN redirige a /login?roleChanged=1 sin tocar localStorage", async () => {
+    const removeItem = vi.spyOn(localStorage, "removeItem");
+    const error = { response: { status: 403, data: { code: "SESSION_FORBIDDEN" } }, config: { url: "/api/admin" } };
     await expect(resRejected(error)).rejects.toBeDefined();
+    expect(window.location.href).toBe("/login?roleChanged=1");
+    expect(removeItem).not.toHaveBeenCalled();
+  });
 
-    expect(localStorage.getItem("token")).toBe("test");
-    expect(localStorage.getItem("user")).not.toBeNull();
+  it("403 de regla de negocio mantiene la sesión", async () => {
+    const error = { response: { status: 403, data: { code: "ACTION_FORBIDDEN" } }, config: { url: "/api/tickets/5/messages" } };
+    await expect(resRejected(error)).rejects.toBeDefined();
     expect(window.location.href).toBe("");
   });
 
   it("ECONNABORTED asigna friendlyMessage de timeout", async () => {
     const error = { code: "ECONNABORTED", config: { url: "/test" } };
-
-    try {
-      await resRejected(error);
-      expect.fail("Debería haber rechazado la promesa");
-    } catch (e) {
-      expect(e.friendlyMessage).toBe(
-        "El servidor está tardando demasiado. Inténtelo de nuevo en unos segundos.",
-      );
-    }
+    await expect(resRejected(error)).rejects.toMatchObject({
+      friendlyMessage: "El servidor está tardando demasiado. Inténtelo de nuevo en unos segundos.",
+    });
   });
 });

@@ -25,12 +25,15 @@ const EMPLOYEE_RESPONSE = {
   roles: ["ROLE_EMPLOYEE"],
 };
 
+let loginRequest;
+
 const server = setupServer(
-  http.post("http://localhost:8080/login", () =>
-    HttpResponse.json(ADMIN_RESPONSE, {
-      headers: { Authorization: "Bearer fake-token-admin" },
-    }),
-  ),
+  http.get("http://localhost:8080/api/auth/me", () => HttpResponse.json({ mensaje: "No autenticado" }, { status: 401 })),
+  http.get("http://localhost:8080/api/auth/csrf", () => HttpResponse.json({ token: "csrf-login", headerName: "X-CSRF-TOKEN" })),
+  http.post("http://localhost:8080/login", ({ request }) => {
+    loginRequest = request;
+    return HttpResponse.json(ADMIN_RESPONSE);
+  }),
 );
 
 beforeAll(() => server.listen());
@@ -52,65 +55,54 @@ const renderLoginFlow = () =>
     </ThemeProvider>,
   );
 
+const fillAndSubmit = async (email, password) => {
+  await userEvent.type(await screen.findByPlaceholderText("tu.nombre@cohispania.com"), email);
+  await userEvent.type(screen.getByPlaceholderText("••••••••"), password);
+  await userEvent.click(screen.getByRole("button", { name: /iniciar sesión/i }));
+};
+
 describe("Integración — Flujo de login", () => {
   beforeEach(() => {
     localStorage.clear();
+    loginRequest = undefined;
   });
 
-  it("login ADMIN: navega a /all-tickets y guarda el token en localStorage", async () => {
+  it("login ADMIN: navega a /all-tickets y no guarda token ni usuario en localStorage", async () => {
     renderLoginFlow();
-
-    await userEvent.type(screen.getByPlaceholderText("tu.nombre@cohispania.com"), "admin@cohispania.com");
-    await userEvent.type(screen.getByPlaceholderText("••••••••"), "password123");
-    await userEvent.click(screen.getByRole("button", { name: /iniciar sesión/i }));
+    await fillAndSubmit("admin@cohispania.com", "password123");
 
     await waitFor(() => {
       expect(screen.getByText("Panel Admin")).toBeInTheDocument();
     });
 
-    expect(localStorage.getItem("token")).toBe("fake-token-admin");
-    expect(JSON.parse(localStorage.getItem("user"))).toMatchObject({
-      name: "Admin Test",
-      roles: ["ROLE_ADMIN"],
-    });
+    expect(localStorage.getItem("token")).toBeNull();
+    expect(localStorage.getItem("user")).toBeNull();
+    expect(loginRequest.headers.get("authorization")).toBeNull();
+    expect(loginRequest.credentials).toBe("include");
   });
 
   it("login EMPLOYEE: navega a /my-tickets", async () => {
-    server.use(
-      http.post("http://localhost:8080/login", () =>
-        HttpResponse.json(EMPLOYEE_RESPONSE, {
-          headers: { Authorization: "Bearer fake-token-emp" },
-        }),
-      ),
-    );
+    server.use(http.post("http://localhost:8080/login", () => HttpResponse.json(EMPLOYEE_RESPONSE)));
 
     renderLoginFlow();
-
-    await userEvent.type(screen.getByPlaceholderText("tu.nombre@cohispania.com"), "emp@cohispania.com");
-    await userEvent.type(screen.getByPlaceholderText("••••••••"), "password123");
-    await userEvent.click(screen.getByRole("button", { name: /iniciar sesión/i }));
+    await fillAndSubmit("emp@cohispania.com", "password123");
 
     await waitFor(() => {
       expect(screen.getByText("Mis Tickets")).toBeInTheDocument();
     });
-
-    expect(localStorage.getItem("token")).toBe("fake-token-emp");
+    expect(localStorage.getItem("token")).toBeNull();
   });
 
   it("credenciales incorrectas: muestra error y no navega", async () => {
     server.use(http.post("http://localhost:8080/login", () => HttpResponse.json({ message: "Unauthorized" }, { status: 401 })));
 
     renderLoginFlow();
-
-    await userEvent.type(screen.getByPlaceholderText("tu.nombre@cohispania.com"), "wrong@test.com");
-    await userEvent.type(screen.getByPlaceholderText("••••••••"), "wrongpass");
-    await userEvent.click(screen.getByRole("button", { name: /iniciar sesión/i }));
+    await fillAndSubmit("wrong@test.com", "wrongpass");
 
     await waitFor(() => {
       expect(screen.getByText("Credenciales incorrectas. Comprueba tu email y contraseña.")).toBeInTheDocument();
     });
 
-    expect(localStorage.getItem("token")).toBeNull();
     expect(screen.queryByText("Panel Admin")).not.toBeInTheDocument();
   });
 
@@ -118,10 +110,7 @@ describe("Integración — Flujo de login", () => {
     server.use(http.post("http://localhost:8080/login", () => HttpResponse.json({ message: "Internal Server Error" }, { status: 500 })));
 
     renderLoginFlow();
-
-    await userEvent.type(screen.getByPlaceholderText("tu.nombre@cohispania.com"), "test@test.com");
-    await userEvent.type(screen.getByPlaceholderText("••••••••"), "password123");
-    await userEvent.click(screen.getByRole("button", { name: /iniciar sesión/i }));
+    await fillAndSubmit("test@test.com", "password123");
 
     await waitFor(() => {
       expect(screen.getByText("Ocurrió un error inesperado")).toBeInTheDocument();

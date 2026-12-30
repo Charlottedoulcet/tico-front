@@ -23,9 +23,22 @@ const MOCK_TICKET = {
   status: "OPEN",
 };
 
+let createRequest;
+let labelsRequest;
+
 const server = setupServer(
-  http.get("http://localhost:8080/api/labels/active", () => HttpResponse.json(MOCK_LABELS)),
-  http.post("http://localhost:8080/api/tickets", () => HttpResponse.json(MOCK_TICKET, { status: 201 })),
+  http.get("http://localhost:8080/api/auth/me", () =>
+    HttpResponse.json({ userId: 5, name: "Ana García", email: "ana@test.com", roles: ["ROLE_EMPLOYEE"] }),
+  ),
+  http.get("http://localhost:8080/api/auth/csrf", () => HttpResponse.json({ token: "csrf-ticket", headerName: "X-CSRF-TOKEN" })),
+  http.get("http://localhost:8080/api/labels/active", ({ request }) => {
+    labelsRequest = request;
+    return HttpResponse.json(MOCK_LABELS);
+  }),
+  http.post("http://localhost:8080/api/tickets", ({ request }) => {
+    createRequest = request;
+    return HttpResponse.json(MOCK_TICKET, { status: 201 });
+  }),
 );
 
 beforeAll(() => server.listen());
@@ -50,8 +63,8 @@ const renderCreateTicketFlow = () =>
 
 describe("Integración — Flujo de creación de ticket", () => {
   beforeEach(() => {
-    localStorage.setItem("token", "fake-employee-token");
-    localStorage.setItem("user", JSON.stringify({ id: 5, name: "Ana García", roles: ["ROLE_EMPLOYEE"] }));
+    createRequest = undefined;
+    labelsRequest = undefined;
   });
 
   afterEach(() => {
@@ -92,6 +105,11 @@ describe("Integración — Flujo de creación de ticket", () => {
     await waitFor(() => {
       expect(screen.getByText("Lista de mis tickets")).toBeInTheDocument();
     });
+
+    expect(createRequest.headers.get("x-csrf-token")).toBe("csrf-ticket");
+    expect(createRequest.headers.get("authorization")).toBeNull();
+    expect(createRequest.credentials).toBe("include");
+    expect(labelsRequest.headers.get("x-csrf-token")).toBeNull();
   }, 15000);
 
   it("error al crear ticket: la API devuelve 500 y el formulario no navega", async () => {

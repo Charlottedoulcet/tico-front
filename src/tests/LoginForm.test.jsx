@@ -68,7 +68,6 @@ describe("LoginForm", () => {
 
   it("llama a authService.login con las credenciales correctas", async () => {
     authService.login.mockResolvedValueOnce({
-      token: "token123",
       user: { id: 1, name: "Admin", email: "admin@test.com", roles: ["ROLE_ADMIN"] },
     });
     renderLoginForm();
@@ -85,7 +84,6 @@ describe("LoginForm", () => {
 
   it("redirige a /all-tickets si el usuario es ADMIN", async () => {
     authService.login.mockResolvedValueOnce({
-      token: "token123",
       user: { id: 1, name: "Admin", email: "admin@test.com", roles: ["ROLE_ADMIN"] },
     });
     renderLoginForm();
@@ -99,7 +97,6 @@ describe("LoginForm", () => {
 
   it("redirige a /my-tickets si el usuario es EMPLOYEE", async () => {
     authService.login.mockResolvedValueOnce({
-      token: "token123",
       user: { id: 2, name: "Empleado", email: "emp@test.com", roles: ["ROLE_EMPLOYEE"] },
     });
     renderLoginForm();
@@ -150,7 +147,6 @@ describe("LoginForm", () => {
 
   it("llama a login del AuthContext con la respuesta del servidor", async () => {
     const mockResponse = {
-      token: "token123",
       user: { id: 1, name: "Admin", email: "admin@test.com", roles: ["ROLE_ADMIN"] },
     };
     authService.login.mockResolvedValueOnce(mockResponse);

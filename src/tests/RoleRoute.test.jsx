@@ -34,6 +34,19 @@ describe("RoleRoute", () => {
     expect(screen.queryByText("Panel Admin")).not.toBeInTheDocument();
   });
 
+  it("mientras carga no muestra el panel ni redirige", () => {
+    useAuth.mockReturnValue({ hasRole: () => false, loading: true });
+
+    renderWithRouter(
+      <RoleRoute role="ADMIN">
+        <div>Panel Admin</div>
+      </RoleRoute>,
+    );
+
+    expect(screen.queryByText("Panel Admin")).not.toBeInTheDocument();
+    expect(screen.queryByText("Mis Tickets")).not.toBeInTheDocument();
+  });
+
   it("renderiza los children si tiene el rol correcto", () => {
     useAuth.mockReturnValue({ hasRole: () => true });
 
