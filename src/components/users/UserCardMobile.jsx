@@ -1,10 +1,11 @@
 import { Box, Typography, Chip, Link } from "@mui/material";
 import UserAvatar from "../common/UserAvatar";
-import { getRole } from "../../utils/userHelpers";
+import { getRole, getUserStatus, USER_STATUS_CHIP } from "../../utils/userHelpers";
 import { ROLE_CONFIG } from "../../utils/enums";
 
 export default function UserCardMobile({ user, onEdit }) {
     const role = getRole(user);
+    const status = getUserStatus(user);
     return (
         <Box component="article" sx={{ mb: 3, p: 2, borderRadius: 2, border: "1px solid", borderColor: "border.soft" }}>
             <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 1 }}>
@@ -24,11 +25,11 @@ export default function UserCardMobile({ user, onEdit }) {
                     }}
                 />
                 <Chip
-                    label={user.isActive ? "Activo" : "Inactivo"}
+                    label={USER_STATUS_CHIP[status].label}
                     size="small"
                     sx={{
-                        bgcolor: user.isActive ? "status.closed.bg" : "priority.urgent.bg",
-                        color: user.isActive ? "status.closed.text" : "error.main",
+                        bgcolor: USER_STATUS_CHIP[status].bgcolor,
+                        color: USER_STATUS_CHIP[status].color,
                     }}
                 />
             </Box>

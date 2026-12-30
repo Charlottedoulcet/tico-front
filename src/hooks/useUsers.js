@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { useSnackbar } from "notistack";
 import { userService } from "../services/userService";
 import { useProgressiveFetch } from "./useProgressiveFetch";
+import { getUserStatus } from "../utils/userHelpers";
 
 export const useUsers = () => {
     const { enqueueSnackbar } = useSnackbar();
@@ -48,8 +49,8 @@ export const useUsers = () => {
         notify("Usuario desactivado correctamente");
     };
 
-    const activeUsers   = users.filter(u => u.isActive);
-    const inactiveUsers = users.filter(u => !u.isActive);
+    const activeUsers   = users.filter(u => getUserStatus(u) === "ACTIVE");
+    const inactiveUsers = users.filter(u => getUserStatus(u) !== "ACTIVE");
 
     return {
         users,

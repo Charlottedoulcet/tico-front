@@ -2,13 +2,14 @@ import React, { useState } from "react";
 import { Box, TextField, MenuItem, Button, Typography } from "@mui/material";
 import AppModal from "../common/AppModal";
 import UserForm from "./UserForm";
+import { getUserStatus } from "../../utils/userHelpers";
 
 const EditUserModal = ({ open, onClose, onEdit, onError, onNeedsReassign, user }) => {
     const [formData, setFormData] = useState({
         name: "",
         email: "",
         roles: ["EMPLOYEE"],
-        isActive: true,
+        status: "ACTIVE",
     });
 
     // Recarga el formulario cuando cambia el usuario editado, ajustado
@@ -23,13 +24,16 @@ const EditUserModal = ({ open, onClose, onEdit, onError, onNeedsReassign, user }
                 (Array.isArray(user.roles) ? user.roles[0] : user.roles || "EMPLOYEE")
                     .replace("ROLE_", "")
             ],
-            isActive: user.isActive ?? true,
+            status: getUserStatus(user),
         });
     }
 
     const handleSubmit = async () => {
-        const deactivating = user.isActive && !formData.isActive;
-        const statusChanging = user.isActive !== formData.isActive;
+        const realStatus = getUserStatus(user);
+        const deactivating = realStatus === "ACTIVE" && formData.status === "DEACTIVATED";
+        // A pending account chosen as "Activo" is not a change: there is nothing to toggle.
+        const statusChanging = formData.status !== realStatus
+            && !(realStatus === "PENDING" && formData.status === "ACTIVE");
 
         if (deactivating && user.openTickets > 0) {
             onNeedsReassign(user, { name: formData.name, email: formData.email, roles: formData.roles });
@@ -66,6 +70,7 @@ const EditUserModal = ({ open, onClose, onEdit, onError, onNeedsReassign, user }
             }}
             subtitle="Modifica los datos del usuario"
             showStatus
+            showPending={!!user && getUserStatus(user) === "PENDING"}
         />
         </AppModal>
     );
