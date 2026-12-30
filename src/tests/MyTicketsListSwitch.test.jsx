@@ -216,6 +216,17 @@ describe("MyTickets: búsqueda en el servidor", () => {
     expect(cardReqs("getMyTickets").every((p) => p.search === undefined)).toBe(true);
   });
 
+  it("una búsqueda sin coincidencias muestra 'No hay resultados' en los tickets activos", async () => {
+    const user = userEvent.setup();
+    renderPage("/");
+    await screen.findAllByText("Ticket 1");
+    expect(within(activeSection()).queryByText("No hay resultados")).not.toBeInTheDocument();
+
+    await user.type(searchBox(), "zzzz");
+
+    expect((await within(activeSection()).findAllByText("No hay resultados")).length).toBeGreaterThan(0);
+  });
+
   it("encuentra por ID un ticket que no está en la página actual", async () => {
     const user = userEvent.setup();
     renderPage("/");
