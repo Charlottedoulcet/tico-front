@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useLayoutEffect, useCallback, useRef } from "react";
 import { Box, Typography, IconButton, Badge, Menu, MenuItem, Breadcrumbs, CircularProgress, Alert } from "@mui/material";
 import { Notifications as NotificationsIcon } from "@mui/icons-material";
 import { useNavigate } from "react-router-dom"; 
@@ -29,6 +29,7 @@ const TopBar = ({ breadcrumbs = [] }) => {
     handleClose();
     try {
         await notificationService.markAsRead(notificacion.id);
+        reloadRangeRef.current = true;
         setUnreadCount(prev => prev > 0 ? prev - 1 : 0);
         setNotifications(prev => prev.map(n =>
             n.id === notificacion.id ? { ...n, read: true } : n
@@ -45,19 +46,43 @@ const TopBar = ({ breadcrumbs = [] }) => {
   // sincronizan en un efecto: los refs no deben mutarse durante el render.
   const loadingRef = useRef(loading);
   const hasMoreRef = useRef(hasMore);
+  const notificationsRef = useRef(notifications);
+  // Set after a mark-as-read: the server offsets have shifted, so the next
+  // page request reloads the whole loaded range instead of appending.
+  const reloadRangeRef = useRef(false);
+  // Menu scroll metrics taken just before items are added at the top.
+  const scrollSnapshotRef = useRef(null);
   useEffect(() => {
     loadingRef.current = loading;
     hasMoreRef.current = hasMore;
-  }, [loading, hasMore]);
+    notificationsRef.current = notifications;
+  }, [loading, hasMore, notifications]);
+
+  useLayoutEffect(() => {
+    const snapshot = scrollSnapshotRef.current;
+    scrollSnapshotRef.current = null;
+    const node = scrollRef.current;
+    if (snapshot && node && snapshot.top > 0) {
+      node.scrollTop = snapshot.top + (node.scrollHeight - snapshot.height);
+    }
+  }, [notifications, scrollRef]);
 
   const fetchNotificationsPagination = useCallback(async (currentPage, signal) => {
     if (loadingRef.current || !hasMoreRef.current) return;
     setLoading(true);
     setLoadError(false);
     try {
-      const data = await notificationService.getPaginatedNotifications(currentPage, 10, signal);
+      const reload = reloadRangeRef.current && currentPage > 0;
+      const size = reload ? (currentPage + 1) * 10 : 10;
+      const data = await notificationService.getPaginatedNotifications(reload ? 0 : currentPage, size, signal);
       setUnreadCount(data?.totalUnread ?? 0);
       const items = data?.content ?? [];
+      if (reload) {
+        reloadRangeRef.current = false;
+        setNotifications(items);
+        setHasMore(items.length === size);
+        return;
+      }
       setNotifications((prev) => {
         const existingIds = new Set(prev.map(n => n.id));
         const unique = items.filter(n => !existingIds.has(n.id));
@@ -71,6 +96,25 @@ const TopBar = ({ breadcrumbs = [] }) => {
       setLoading(false);
     }
   }, []);
+
+  const pollNotifications = useCallback(async () => {
+    if (loadingRef.current) return;
+    try {
+      const data = await notificationService.getPaginatedNotifications(0, 10);
+      const existingIds = new Set(notificationsRef.current.map(n => n.id));
+      const added = (data?.content ?? []).filter(n => !existingIds.has(n.id));
+      setUnreadCount(data?.totalUnread ?? 0);
+      if (added.length === 0) return;
+      const node = scrollRef.current;
+      scrollSnapshotRef.current = node ? { top: node.scrollTop, height: node.scrollHeight } : null;
+      setNotifications(prev => {
+        const ids = new Set(prev.map(n => n.id));
+        return [...added.filter(n => !ids.has(n.id)), ...prev];
+      });
+    } catch {
+      // A failed poll is ignored until the next tick.
+    }
+  }, [scrollRef]);
 
   const handleMarkAllAsRead = async () => {
     setError(""); 
@@ -98,6 +142,30 @@ const TopBar = ({ breadcrumbs = [] }) => {
     controller.abort();
   };
   }, [page, fetchNotificationsPagination]);
+
+  useEffect(() => {
+    let intervalId = null;
+    const stop = () => {
+      clearInterval(intervalId);
+      intervalId = null;
+    };
+    const start = () => {
+      intervalId = setInterval(pollNotifications, 60000);
+    };
+    const handleVisibility = () => {
+      stop();
+      if (!document.hidden) {
+        pollNotifications();
+        start();
+      }
+    };
+    if (!document.hidden) start();
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [pollNotifications]);
 
   return (
     <Box 

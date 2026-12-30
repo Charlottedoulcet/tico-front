@@ -36,7 +36,8 @@ const renderTopBar = () =>
     </ThemeProvider>
   );
 
-const bell = () => screen.getByRole("button", { name: /^Notificaciones/ });
+// The menu is modal, so the bell is aria-hidden while it is open.
+const bell = () => screen.getByRole("button", { name: /^Notificaciones/, hidden: true });
 const calls = () => notificationService.getPaginatedNotifications.mock.calls.length;
 
 describe("TopBar: actualización periódica de notificaciones", () => {
