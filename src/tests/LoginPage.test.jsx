@@ -17,14 +17,16 @@ vi.mock("../components/login/LoginForm.jsx", () => ({
 
 const EXPIRED = "Tu sesión ha caducado.";
 
-const renderAt = (url) =>
+const renderAt = (url, state) =>
   render(
     <ThemeProvider theme={theme}>
-      <MemoryRouter initialEntries={[url]}>
+      <MemoryRouter initialEntries={[state ? { pathname: url, state } : url]}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/my-tickets" element={<h1>Mis tickets</h1>} />
           <Route path="/all-tickets" element={<h1>Todos los tickets</h1>} />
+          <Route path="/users" element={<h1>Usuarios</h1>} />
+          <Route path="/detail-ticket/:id" element={<h1>Detalle</h1>} />
         </Routes>
       </MemoryRouter>
     </ThemeProvider>,
@@ -51,5 +53,35 @@ describe("LoginPage: sesión caducada", () => {
     renderAt("/login?expired=1");
     expect(screen.getByRole("heading", { name: "Mis tickets" })).toBeInTheDocument();
     expect(screen.queryByText(EXPIRED)).not.toBeInTheDocument();
+  });
+});
+
+describe("LoginPage: destino con sesión iniciada", () => {
+  beforeEach(() => {
+    mockUser = null;
+  });
+
+  it("va a state.from si el rol lo permite", () => {
+    mockUser = { id: 1, name: "Luis", roles: ["ROLE_EMPLOYEE"] };
+    renderAt("/login", { from: "/detail-ticket/5?x=1" });
+    expect(screen.getByRole("heading", { name: "Detalle" })).toBeInTheDocument();
+  });
+
+  it("un no admin con from a /users va a sus tickets", () => {
+    mockUser = { id: 1, name: "Luis", roles: ["ROLE_EMPLOYEE"] };
+    renderAt("/login", { from: "/users" });
+    expect(screen.getByRole("heading", { name: "Mis tickets" })).toBeInTheDocument();
+  });
+
+  it("un admin con from a /users va a /users", () => {
+    mockUser = { id: 2, name: "Ana", roles: ["ROLE_ADMIN"] };
+    renderAt("/login", { from: "/users" });
+    expect(screen.getByRole("heading", { name: "Usuarios" })).toBeInTheDocument();
+  });
+
+  it.each(["//evil.com", "https://x"])("ignora un from no válido (%s)", (from) => {
+    mockUser = { id: 2, name: "Ana", roles: ["ROLE_ADMIN"] };
+    renderAt("/login", { from });
+    expect(screen.getByRole("heading", { name: "Todos los tickets" })).toBeInTheDocument();
   });
 });

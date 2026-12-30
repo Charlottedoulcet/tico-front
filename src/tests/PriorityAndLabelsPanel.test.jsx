@@ -176,6 +176,28 @@ describe("PriorityAndLabelsPanel", () => {
         expect(screen.getByRole("button", { name: "Cambiar" })).toBeEnabled();
     });
 
+    it("on an open ticket not assigned to me the change button is disabled and explains why", () => {
+        renderPanel({ isAssignedToMe: false });
+        const button = screen.getByRole("button", { name: "Cambiar" });
+        expect(button).toBeDisabled();
+        const reason = "Solo quien tiene asignado el ticket puede cambiar la prioridad y las etiquetas.";
+        expect(screen.getByText(reason)).toBeVisible();
+        expect(button).toHaveAccessibleDescription(reason);
+    });
+
+    it("on a closed ticket not assigned to me it still shows the closed-ticket button", () => {
+        renderPanel({ isAssignedToMe: false, isClosed: true });
+        expect(screen.getByRole("button", { name: "Ticket Cerrado" })).toBeDisabled();
+    });
+
+    it("on an open assigned ticket the change button enters edit mode", async () => {
+        const user = userEvent.setup();
+        renderPanel();
+        await user.click(screen.getByRole("button", { name: "Cambiar" }));
+        expect(screen.getByRole("button", { name: "Guardar Cambios" })).toBeInTheDocument();
+        expect(screen.queryByText(/Solo quien tiene asignado/)).not.toBeInTheDocument();
+    });
+
     it("while saving the main button is disabled", async () => {
         const user = userEvent.setup();
         let release;

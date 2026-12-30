@@ -2,7 +2,7 @@ import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Routes, Route } from "react-router-dom";
 import AuthCodeForm from "../components/auth/AuthCodeForm.jsx";
 import { ThemeProvider } from "@mui/material/styles";
 import theme from "../styles/theme.js";
@@ -260,5 +260,55 @@ describe("AuthCodeForm", () => {
         const style = getComputedStyle(form);
         expect(style.width).toBe("100%");
         expect(style.maxWidth).toBe("420px");
+    });
+});
+
+describe("AuthCodeForm: sin email", () => {
+    const renderAtUrl = (url) =>
+        render(
+            <ThemeProvider theme={theme}>
+                <MemoryRouter initialEntries={[url]}>
+                    <Routes>
+                        <Route
+                            path="/activation"
+                            element={
+                                <AuthCodeForm
+                                    title="Activa tu cuenta"
+                                    buttonLabel="Activar cuenta"
+                                    submitFn={mockSubmitFn}
+                                    resendFn={mockResendFn}
+                                    successPath="/login?activated=1"
+                                />
+                            }
+                        />
+                        <Route path="/login" element={<h1>Login</h1>} />
+                    </Routes>
+                </MemoryRouter>
+            </ThemeProvider>
+        );
+
+    it("sin ?email= no muestra el formulario, avisa y ofrece volver al login", async () => {
+        renderAtUrl("/activation");
+        expect(screen.queryByTestId("code-input")).not.toBeInTheDocument();
+        expect(screen.queryByPlaceholderText("Mínimo 8 caracteres")).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /activar cuenta/i })).not.toBeInTheDocument();
+        expect(screen.getByRole("alert")).toBeInTheDocument();
+        const link = screen.getByRole("link", { name: "Volver al inicio de sesión" });
+        expect(link).toHaveAttribute("href", "/login");
+        await userEvent.click(link);
+        expect(screen.getByRole("heading", { name: "Login" })).toBeInTheDocument();
+    });
+
+    it("con ?email= vacío tampoco muestra el formulario", () => {
+        renderAtUrl("/activation?email=");
+        expect(screen.queryByTestId("code-input")).not.toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Volver al inicio de sesión" })).toBeInTheDocument();
+    });
+
+    it("con ?email= muestra el formulario y el email, sin aviso", () => {
+        renderAtUrl("/activation?email=a@b.com");
+        expect(screen.getByTestId("code-input")).toBeInTheDocument();
+        expect(screen.getByText("a@b.com")).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Volver al inicio de sesión" })).not.toBeInTheDocument();
     });
 });
