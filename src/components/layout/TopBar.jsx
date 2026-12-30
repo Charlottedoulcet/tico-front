@@ -30,7 +30,7 @@ const TopBar = ({ breadcrumbs = [] }) => {
     try {
         await notificationService.markAsRead(notificacion.id);
         reloadRangeRef.current = true;
-        setUnreadCount(prev => prev > 0 ? prev - 1 : 0);
+        if (!notificacion.read) setUnreadCount(prev => prev > 0 ? prev - 1 : 0);
         setNotifications(prev => prev.map(n =>
             n.id === notificacion.id ? { ...n, read: true } : n
         ));
@@ -69,6 +69,7 @@ const TopBar = ({ breadcrumbs = [] }) => {
 
   const fetchNotificationsPagination = useCallback(async (currentPage, signal) => {
     if (loadingRef.current || !hasMoreRef.current) return;
+    loadingRef.current = true;
     setLoading(true);
     setLoadError(false);
     try {
@@ -93,12 +94,16 @@ const TopBar = ({ breadcrumbs = [] }) => {
       if (error.name === 'CanceledError') return;
       setLoadError(true);
     } finally {
+      loadingRef.current = false;
       setLoading(false);
     }
   }, []);
 
   const pollNotifications = useCallback(async () => {
     if (loadingRef.current) return;
+    // Share the in-flight state with pagination so all fetches are serialized.
+    loadingRef.current = true;
+    setLoading(true);
     try {
       const data = await notificationService.getPaginatedNotifications(0, 10);
       const existingIds = new Set(notificationsRef.current.map(n => n.id));
@@ -113,6 +118,9 @@ const TopBar = ({ breadcrumbs = [] }) => {
       });
     } catch {
       // A failed poll is ignored until the next tick.
+    } finally {
+      loadingRef.current = false;
+      setLoading(false);
     }
   }, [scrollRef]);
 
