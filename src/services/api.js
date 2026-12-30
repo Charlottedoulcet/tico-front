@@ -73,10 +73,6 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (axios.isCancel(error)) return Promise.reject(error);
-    // A late answer of an old session (any request, including /csrf) must not redirect the user who just logged in.
-    const generation = error.config?.csrfGeneration;
-    if (generation !== undefined && generation !== csrfGeneration) return Promise.reject(error);
-
     const serverMessage = error.response?.data?.mensaje || "Ocurrió un error inesperado";
     error.friendlyMessage = serverMessage;
 
@@ -88,6 +84,11 @@ api.interceptors.response.use(
       error.friendlyMessage = "Problema de conexión. Compruebe su conexión a internet o si el servidor está caído.";
       return Promise.reject(error);
     }
+
+    // A late answer of an old session (any request, including /csrf) must not redirect the user who just logged in.
+    // It still carries its friendlyMessage, so the page that made the request can show it.
+    const generation = error.config?.csrfGeneration;
+    if (generation !== undefined && generation !== csrfGeneration) return Promise.reject(error);
 
     const isLoginRequest = error.config?.url?.includes("/login");
     // /me answers 401 when there is no session: that is a normal state, not a reason to redirect.

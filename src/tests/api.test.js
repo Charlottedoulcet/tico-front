@@ -119,6 +119,28 @@ describe("api.js: cookie de sesión y CSRF", () => {
     expect(window.location.href).toBe("");
   });
 
+  it("un 401 tardío de una sesión anterior conserva el mensaje del servidor en friendlyMessage", async () => {
+    let release;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    let reached = false;
+    server.use(
+      http.post(`${BASE}/api/auth/password/reset`, async () => {
+        reached = true;
+        await gate;
+        return HttpResponse.json({ mensaje: "El enlace ha caducado" }, { status: 401 });
+      }),
+    );
+    const inFlight = api.post("/api/auth/password/reset", {}).catch((error) => error);
+    await vi.waitFor(() => expect(reached).toBe(true));
+
+    resetCsrfToken();
+    release();
+
+    expect(await inFlight).toMatchObject({ friendlyMessage: "El enlace ha caducado" });
+  });
+
   it("ninguna petición lleva Authorization, aunque haya un token antiguo en localStorage, y se envían con credenciales", async () => {
     localStorage.setItem("token", "viejo");
     await api.get("/api/tickets");

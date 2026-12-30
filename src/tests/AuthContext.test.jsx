@@ -1,5 +1,5 @@
 import React from "react";
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, afterAll } from "vitest";
 import { render, screen, act, waitFor, within } from "@testing-library/react";
 import { AuthProvider } from "../context/AuthContext.jsx";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
@@ -8,9 +8,15 @@ import theme from "../styles/theme.js";
 import ProtectedRoute from "../routes/ProtectedRoute.jsx";
 import LoginPage from "../pages/LoginPage.jsx";
 import { useAuth } from "../context/useAuth.js";
-import { resetCsrfToken } from "../services/api.js";
+import { api, resetCsrfToken } from "../services/api.js";
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
 
-vi.mock("../services/api.js", () => ({ resetCsrfToken: vi.fn() }));
+// The real module, with resetCsrfToken wrapped in a spy, so the CSRF race can run with the real interceptor.
+vi.mock("../services/api.js", async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, resetCsrfToken: vi.fn(actual.resetCsrfToken) };
+});
 
 vi.mock("../services/authService.js", () => ({
   fetchCurrentUser: vi.fn(),
@@ -337,7 +343,74 @@ describe("AuthContext: cierre de sesión entre pestañas", () => {
 
     expect(b.tab.getByTestId("user").textContent).toBe("null");
     expect(screen.getAllByText(/Es posible que siga activa/).length).toBe(2);
-    expect(posted).toEqual(["logout-failed"]);
+    expect(posted).toEqual(["logout", "logout-failed"]);
+  });
+
+  it("el aviso de logout se envía antes de que el servidor responda", async () => {
+    let release;
+    authService.logout.mockReturnValue(
+      new Promise((resolve) => {
+        release = resolve;
+      }),
+    );
+    const a = await renderTab();
+    const b = await renderTab();
+
+    await act(async () => {
+      a.tab.getByText("logout").click();
+    });
+
+    expect(posted).toEqual(["logout"]);
+    await waitFor(() => expect(b.tab.getByTestId("user").textContent).toBe("null"));
+    await act(async () => {
+      release();
+    });
+    expect(posted).toEqual(["logout"]);
+  });
+
+  describe("con el interceptor real y una escritura esperando /csrf", () => {
+    let csrfCalls;
+    let csrfGate;
+    let writes;
+    const server = setupServer(
+      http.get("http://localhost:8080/api/auth/csrf", async () => {
+        csrfCalls += 1;
+        await csrfGate;
+        return HttpResponse.json({ token: "csrf-1" });
+      }),
+      http.post("http://localhost:8080/api/tickets", () => {
+        writes += 1;
+        return HttpResponse.json({ ok: true });
+      }),
+    );
+
+    beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+    afterAll(() => server.close());
+    beforeEach(() => {
+      csrfCalls = 0;
+      writes = 0;
+    });
+
+    it("el logout de otra pestaña cancela la escritura y no se envía", async () => {
+      let release;
+      csrfGate = new Promise((resolve) => {
+        release = resolve;
+      });
+      const a = await renderTab();
+      const b = await renderTab();
+
+      const write = api.post("/api/tickets", {}).catch((error) => error);
+      await waitFor(() => expect(csrfCalls).toBe(1));
+
+      await act(async () => {
+        a.tab.getByText("logout").click();
+      });
+      await waitFor(() => expect(b.tab.getByTestId("user").textContent).toBe("null"));
+      release();
+
+      expect(await write).toMatchObject({ friendlyMessage: "La sesión ha cambiado. Repita la acción." });
+      expect(writes).toBe(0);
+    });
   });
 
   it("una página protegida abierta redirige a /login sin aviso de sesión caducada tras el logout de otra pestaña", async () => {

@@ -19,7 +19,7 @@ const clearLegacySession = () => {
 };
 
 // Name of the channel that tells the other tabs about a logout.
-// Messages are only a status: "logout" (server confirmed) or "logout-failed". No user data.
+// Messages are only a status: "logout" (started) or "logout-failed" (server did not confirm). No user data.
 const LOGOUT_CHANNEL = "logout";
 
 export function AuthProvider({ children }) {
@@ -81,26 +81,32 @@ export function AuthProvider({ children }) {
     setLoading(false);
   }, []);
 
+  // Best effort: the other tabs will notice on their next request if this fails.
+  const broadcast = useCallback((message) => {
+    try {
+      channelRef.current?.postMessage(message);
+    } catch {
+      // Nothing to do: cross-tab sync is optional.
+    }
+  }, []);
+
   const logout = useCallback(async () => {
     sessionChanged.current = true;
-    let failed = false;
+    // Tell the other tabs before the server ends the session, so a request of theirs that gets a 401
+    // meanwhile is not taken for an expired session. A failure is announced separately.
+    broadcast("logout");
     try {
       await authService.logout();
       setLogoutFailed(false);
     } catch {
       // The user is still cleared locally, but they are told the server session may be open.
-      failed = true;
       setLogoutFailed(true);
+      broadcast("logout-failed");
     } finally {
       clearLegacySession();
       setUser(null);
-      try {
-        channelRef.current?.postMessage(failed ? "logout-failed" : "logout");
-      } catch {
-        // The other tabs will notice on their next request.
-      }
     }
-  }, []);
+  }, [broadcast]);
 
   const retryLogout = useCallback(async () => {
     try {
