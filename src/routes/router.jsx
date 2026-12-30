@@ -10,8 +10,13 @@ import MyTickets from "../pages/MyTickets";
 import DetailTicketPage from "../pages/DetailTicketPage";
 import UsersPage from "../pages/UsersPage";
 import LabelsPage from "../pages/LabelsPage";
+import NotFoundPage from "../pages/NotFoundPage";
+import ErrorPage from "../pages/ErrorPage";
 
 export const router = createBrowserRouter([
+  {
+    errorElement: <ErrorPage />,
+    children: [
   { path: "/login", element: <LoginPage /> },
   { path: "/activation", element: <ActivationPage /> },
   { path: "/reset-password", element: <ResetPasswordPage /> },
@@ -56,5 +61,7 @@ export const router = createBrowserRouter([
   },
 
   { path: "/", element: <Navigate to="/login" replace /> },
-  { path: "*", element: <Navigate to="/login" replace /> },
+  { path: "*", element: <NotFoundPage /> },
+    ],
+  },
 ]);

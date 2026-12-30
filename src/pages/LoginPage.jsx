@@ -1,13 +1,19 @@
-import { useSearchParams } from "react-router-dom";
+import { Navigate, useSearchParams } from "react-router-dom";
 import Box from "@mui/material/Box";
 import Alert from "@mui/material/Alert";
 import LoginBrand from "../components/login/LoginBrand";
 import LoginForm from "../components/login/LoginForm";
+import { useAuth } from "../context/useAuth";
 
 export default function LoginPage() {
+  const { token, hasRole } = useAuth();
   const [searchParams] = useSearchParams();
   const justActivated = searchParams.get("activated") === "1";
   const justReset = searchParams.get("reset") === "1";
+
+  if (token) {
+    return <Navigate to={hasRole("ADMIN") ? "/all-tickets" : "/my-tickets"} replace />;
+  }
 
   return (
     <Box
