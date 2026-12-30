@@ -130,6 +130,16 @@ describe("Texto largo sin espacios", () => {
     expect(style(bell.parentElement).flexShrink).toBe("0");
   });
 
+  it.each([["Enter", "{Enter}"], ["Space", " "]])("la campana con miga larga se abre con %s y conserva su nombre", async (_, key) => {
+    const user = userEvent.setup();
+    wrap(<TopBar breadcrumbs={[{ label: CRUMB }]} />);
+    const bell = await screen.findByRole("button", { name: "Notificaciones, 1 sin leer" });
+    await user.tab();
+    expect(bell).toHaveFocus();
+    await user.keyboard(key);
+    expect(await screen.findByRole("menu")).toBeInTheDocument();
+  });
+
   it("el menú de notificaciones se limita al viewport y envuelve el texto con 2 líneas", async () => {
     const user = userEvent.setup();
     wrap(<TopBar breadcrumbs={[{ label: "Inicio" }]} />);
