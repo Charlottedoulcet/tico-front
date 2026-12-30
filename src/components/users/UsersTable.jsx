@@ -8,11 +8,12 @@ import UserCardMobile from "./UserCardMobile";
 import DataTable from "../common/DataTable";
 import TableToolbar from "../common/TableToolbar";
 import { getRole } from "../../utils/userHelpers";
+import { ROLE_CONFIG } from "../../utils/enums";
 
 const roleOptions = [
     { value: "", label: "Todos" },
-    { value: "EMPLOYEE", label: "Empleado" },
-    { value: "ADMIN", label: "Admin" },
+    { value: "EMPLOYEE", label: ROLE_CONFIG.EMPLOYEE.label },
+    { value: "ADMIN", label: ROLE_CONFIG.ADMIN.label },
 ];
 
 const actionLinkSx = (color) => ({
@@ -70,7 +71,7 @@ const UsersTable = ({ users, onEdit, title = "Usuarios" }) => {
                         header: "Rol",
                         renderCell: (user) => (
                             <Chip
-                                label={getRole(user) === "ADMIN" ? "Admin" : "Empleado"}
+                                label={ROLE_CONFIG[getRole(user)].label}
                                 size="small"
                                 sx={{
                                     bgcolor: getRole(user) === "ADMIN" ? "status.open.bg" : "background.default",

@@ -192,8 +192,8 @@ src/
 │   └── theme.js                       → Tema MUI (colores, tipografía, overrides de componentes)
 │
 ├── utils/
-│   ├── enums.js                       → Etiquetas y colores de enums (estado, prioridad)
-│   ├── formatDate.js                  → Formateo de fechas
+│   ├── enums.js                       → Etiquetas y colores de enums (estado, prioridad) y etiquetas de rol (ROLE_CONFIG: Administrador / Empleado)
+│   ├── formatDate.js                  → Formateo de fechas en es-ES: formatDate (dd/mm/aaaa) y formatDateTime (dd/mm/aaaa HH:mm)
 │   ├── formatTime.js                  → Formateo de horas
 │   ├── getContrastText.js             → Color de texto sobre fondo dinámico
 │   └── getInitials.js                 → Iniciales para avatares
@@ -226,7 +226,7 @@ src/tests/
 ├── RoleRoute.test.jsx                 → Restricción por rol (unit)
 ├── StatCards.test.jsx                 → Tarjetas de estadísticas por estado de ticket
 ├── UserAvatar.test.jsx                → Avatar con iniciales de usuario
-├── Utils.test.jsx                     → Utilidades: formatDate, formatTime, getInitials, getContrastText
+├── Utils.test.jsx                     → Utilidades: formatDate, formatDateTime, formatTime, getInitials, getContrastText, ROLE_CONFIG
 ├── api.test.js                        → Instancia Axios: cookie, cabecera CSRF e interceptor 401 (`expired=1`, páginas públicas)
 ├── jsdom.test.js                      → Verificación del entorno JSDOM (setup de Vitest)
 │

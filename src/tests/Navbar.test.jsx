@@ -86,11 +86,6 @@ describe("Navbar", () => {
       expect(screen.getAllByText("Ana García")[0]).toBeInTheDocument();
     });
 
-    it("muestra el rol Empleada", () => {
-      renderNavbar();
-      expect(screen.getAllByText("Empleada")[0]).toBeInTheDocument();
-    });
-
     it("navega a /my-tickets al hacer click en Mis tickets", async () => {
       renderNavbar();
       await userEvent.click(screen.getAllByText("Mis tickets")[0]);

@@ -1,4 +1,5 @@
 import { Box, TextField, MenuItem, Typography } from "@mui/material";
+import { ROLE_CONFIG } from "../../utils/enums";
 
 const UserForm = ({ formData, onChange, subtitle, showStatus = false, errors = {} }) => (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
@@ -43,8 +44,8 @@ const UserForm = ({ formData, onChange, subtitle, showStatus = false, errors = {
             select
             InputLabelProps={{ shrink: true }}
         >
-            <MenuItem value="EMPLOYEE">Empleado</MenuItem>
-            <MenuItem value="ADMIN">Admin</MenuItem>
+            <MenuItem value="EMPLOYEE">{ROLE_CONFIG.EMPLOYEE.label}</MenuItem>
+            <MenuItem value="ADMIN">{ROLE_CONFIG.ADMIN.label}</MenuItem>
         </TextField>
         {showStatus && (
             <TextField

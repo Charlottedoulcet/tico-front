@@ -12,6 +12,7 @@ import PageHeader from "../components/common/PageHeader";
 import EnumChip from "../components/common/EnumChip";
 import LabelChip from "../components/common/LabelChip";
 import { STATUS_CONFIG, USER_ROLES, PRIORITY_CONFIG, TICKET_STATUS } from "../utils/enums";
+import { formatDate } from "../utils/formatDate";
 import { useSnackbar } from "notistack";
 import LoadingScreen from "../components/common/LoadingScreen";
 import LoadError from "../components/common/LoadError";
@@ -82,7 +83,7 @@ const DetailTicketContent = ({ id }) => {
 
             <PageHeader
               title={ticket.title}
-              subtitle={`Creado el ${new Date(ticket.createdAt).toLocaleDateString()} · Asignado a: ${
+              subtitle={`Creado el ${formatDate(ticket.createdAt)} · Asignado a: ${
                 ticket.assignedToName?.name || ticket.assignedToName || "Sin asignar"
               }`}
             />

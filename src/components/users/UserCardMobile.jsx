@@ -1,6 +1,7 @@
 import { Box, Typography, Chip, Link } from "@mui/material";
 import UserAvatar from "../common/UserAvatar";
 import { getRole } from "../../utils/userHelpers";
+import { ROLE_CONFIG } from "../../utils/enums";
 
 export default function UserCardMobile({ user, onEdit }) {
     const role = getRole(user);
@@ -15,7 +16,7 @@ export default function UserCardMobile({ user, onEdit }) {
             </Box>
             <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, mb: 1 }}>
                 <Chip
-                    label={role === "ADMIN" ? "Admin" : "Empleado"}
+                    label={ROLE_CONFIG[role].label}
                     size="small"
                     sx={{
                         bgcolor: role === "ADMIN" ? "status.open.bg" : "background.default",

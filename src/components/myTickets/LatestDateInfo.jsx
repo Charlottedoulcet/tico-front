@@ -1,5 +1,6 @@
 import { Stack, Box, Typography } from "@mui/material";
 import { Update as UpdateIcon, CheckCircle as CheckIcon, AddCircle as AddIcon } from "@mui/icons-material";
+import { formatDate } from "../../utils/formatDate";
 const ICONS = {
     Creado: <AddIcon fontSize="inherit" />,
     Modificado: <UpdateIcon fontSize="inherit" />,
@@ -14,21 +15,21 @@ function getLatestDate(ticket) {
         dates.push({ label: 'Cerrado', value: new Date(ticket.closedAt), color: "dateStatus.closed" });
     }
     const latest = dates.sort((a, b) => b.value - a.value)[0];
-    return { ...latest, value: latest.value.toLocaleDateString() };
+    return latest;
 }
 export default function LatestDateInfo({ ticket, compact = false }) {
     const latest = getLatestDate(ticket);
     if (compact) {
         return (
             <Typography variant="caption" sx={{ color: latest.color, display: 'flex', alignItems: 'center', gap: 0.5, fontWeight: 600 }}>
-                {ICONS[latest.label]} {latest.label}: {latest.value}
+                {ICONS[latest.label]} {latest.label}: {formatDate(latest.value)}
             </Typography>
         );
     }
     return (
         <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", color: latest.color }}>
             <Box>
-                <Typography variant="body2" sx={{ fontWeight: 500 }}>{latest.value}</Typography>
+                <Typography variant="body2" sx={{ fontWeight: 500 }}>{formatDate(latest.value)}</Typography>
             </Box>
         </Stack>
     );
