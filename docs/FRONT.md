@@ -49,7 +49,3 @@ docker run -p 8080:80 tico-front
 
 - `VITE_API_URL` is fixed at **build time** and also used in the Content-Security-Policy: rebuild to change it.
 - nginx serves `index.html` for app routes, 404 for missing files, and sets `X-Frame-Options`, `X-Content-Type-Options` and `Content-Security-Policy`.
-
-## Static hosting
-
-The project has no production server. To host the front end as a static site (for example on Render): build command `npm ci && npm run build`, publish `dist`, set `VITE_API_URL`, and rewrite `/*` to `/index.html`. The back end's `render.yaml` can create everything at once.
