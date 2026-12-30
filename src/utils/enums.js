@@ -3,6 +3,11 @@ export const USER_ROLES = {
     EMPLOYEE: "ROLE_EMPLOYEE",
 };
 
+export const ROLE_CONFIG = {
+    ADMIN:    { label: "Administrador" },
+    EMPLOYEE: { label: "Empleado" },
+};
+
 export const TICKET_STATUS = {
     OPEN: "OPEN",
     IN_PROGRESS: "IN_PROGRESS",

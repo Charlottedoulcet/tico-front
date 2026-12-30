@@ -143,6 +143,12 @@ describe("DetailTicketPage al cambiar de ticket", () => {
     expect(screen.queryByText("Mensaje de A")).not.toBeInTheDocument();
   });
 
+  it("muestra el subtítulo con la fecha dd/mm/aaaa", async () => {
+    ticketService.getTicketById.mockResolvedValue({ ...TICKETS[1], createdAt: "2026-03-05T10:00:00" });
+    renderPage();
+    expect(await screen.findByText(/Creado el 05\/03\/2026 · Asignado a: Admin/)).toBeInTheDocument();
+  });
+
   it("vacía la respuesta sin enviar del ticket anterior", async () => {
     const user = userEvent.setup();
     renderPage();

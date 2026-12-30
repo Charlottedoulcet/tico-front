@@ -118,7 +118,7 @@ describe("UsersPage: desactivar usuarios", () => {
     userService.toggleUserActive.mockResolvedValue({});
   });
 
-  const openReassign = async (user, role = "Admin") => {
+  const openReassign = async (user, role = "Administrador") => {
     render(wrap(<UsersPage />));
     const edit = await screen.findAllByRole("button", { name: "EDITAR" });
     await user.click(edit[0]);
@@ -199,7 +199,7 @@ describe("UsersPage: desactivar usuarios", () => {
     expect((await screen.findAllByText("Ana Nueva")).length).toBeGreaterThan(0);
     expect(screen.getAllByText("nueva@x.com").length).toBeGreaterThan(0);
     expect(screen.queryByText("ana@x.com")).not.toBeInTheDocument();
-    expect(screen.getAllByText("Admin").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Administrador").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Fallo al desactivar")).toHaveLength(1);
   });
 
@@ -224,7 +224,7 @@ describe("UsersPage: desactivar usuarios", () => {
 
   it("usa el rol pendiente: un empleado pasado a admin debe indicar el email", async () => {
     const user = userEvent.setup();
-    await openReassign(user, "Admin");
+    await openReassign(user, "Administrador");
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).queryByRole("checkbox")).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Reasignar y desactivar" }));

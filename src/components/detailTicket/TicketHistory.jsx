@@ -7,6 +7,7 @@ import LoadingScreen from "../common/LoadingScreen";
 import { useInfiniteScroll } from "../../hooks/useInfiniteScroll";
 import InfiniteScrollFooter from "../common/InfiniteScrollFooter";
 import LoadError from "../common/LoadError";
+import { formatDateTime } from "../../utils/formatDate";
 
 const TicketHistory = ({ ticketId, refreshTrigger }) => {
   const [messages, setMessages] = useState([]);
@@ -118,13 +119,7 @@ const TicketHistory = ({ ticketId, refreshTrigger }) => {
                 </Typography>
 
                 <Typography variant="caption" color="text.secondary">
-                  {new Date(item.createdAt).toLocaleString([], {
-                      day: '2-digit',
-                      month: '2-digit',
-                      year: 'numeric',
-                      hour: '2-digit',
-                      minute: '2-digit'
-                    })}
+                  {formatDateTime(item.createdAt)}
                 </Typography>
               </Box>
 
