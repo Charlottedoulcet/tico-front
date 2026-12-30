@@ -97,6 +97,12 @@ describe("Navbar", () => {
       expect(mockNavigate).toHaveBeenCalledWith("/my-tickets");
     });
 
+    it("muestra el rol Empleado y nunca Empleada", () => {
+      renderNavbar();
+      expect(screen.getAllByText("Empleado").length).toBeGreaterThan(0);
+      expect(screen.queryByText("Empleada")).not.toBeInTheDocument();
+    });
+
     it("navega a /tickets al hacer click en Nuevo ticket", async () => {
       renderNavbar();
       await userEvent.click(screen.getAllByText("Nuevo ticket")[0]);
@@ -137,6 +143,12 @@ describe("Navbar", () => {
     it("muestra el rol Administrador", () => {
       renderNavbar();
       expect(screen.getAllByText("Administrador")[0]).toBeInTheDocument();
+    });
+
+    it("no muestra el rol de empleado", () => {
+      renderNavbar();
+      expect(screen.queryByText("Empleado")).not.toBeInTheDocument();
+      expect(screen.queryByText("Empleada")).not.toBeInTheDocument();
     });
 
     it("navega a /all-tickets al hacer click en Todos los tickets", async () => {

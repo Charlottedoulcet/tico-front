@@ -47,7 +47,7 @@ describe("UsersTable mobile cards", () => {
     expect(screen.getAllByRole("article")).toHaveLength(3);
     const beto = cardOf("Beto Ruiz");
     expect(within(beto).getByText("beto.ruiz@tico.com")).toBeInTheDocument();
-    expect(within(beto).getByText("Admin")).toBeInTheDocument();
+    expect(within(beto).getByText("Administrador")).toBeInTheDocument();
     expect(within(beto).getByText("7")).toBeInTheDocument();
     expect(within(beto).getByText("Inactivo")).toBeInTheDocument();
     expect(within(cardOf("Ana Pérez")).getByText("Activo")).toBeInTheDocument();
@@ -84,7 +84,7 @@ describe("UsersTable mobile cards", () => {
     await userEvent.clear(search);
 
     await userEvent.click(screen.getByRole("combobox", { name: /rol/i }));
-    await userEvent.click(screen.getByRole("option", { name: "Admin" }));
+    await userEvent.click(screen.getByRole("option", { name: "Administrador" }));
     expect(screen.getAllByRole("article")).toHaveLength(1);
     expect(cardOf("Beto Ruiz")).toBeTruthy();
   });

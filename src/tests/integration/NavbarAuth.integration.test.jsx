@@ -67,7 +67,7 @@ describe("Integración — Navbar según rol de usuario", () => {
     it("muestra nombre, rol y items leídos de /me", async () => {
       renderNavbar();
       expect((await screen.findAllByText("Ana García")).length).toBeGreaterThan(0);
-      expect(screen.getAllByText("Empleada").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("Empleado").length).toBeGreaterThan(0);
       expect(screen.getAllByText("Mis tickets").length).toBeGreaterThan(0);
       expect(screen.getAllByText("Nuevo ticket").length).toBeGreaterThan(0);
     });

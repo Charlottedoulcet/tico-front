@@ -3,6 +3,14 @@ import { getInitials } from "../utils/getInitials";
 import { formatDate, formatDateTime } from "../utils/formatDate";
 import { formatTime } from "../utils/formatTime";
 import { getContrastText } from "../utils/getContrastText";
+import { ROLE_CONFIG } from "../utils/enums";
+
+describe("ROLE_CONFIG", () => {
+    it("da una etiqueta española por clave de rol", () => {
+        expect(ROLE_CONFIG.ADMIN.label).toBe("Administrador");
+        expect(ROLE_CONFIG.EMPLOYEE.label).toBe("Empleado");
+    });
+});
 
 describe("getInitials", () => {
     it("devuelve las iniciales de dos palabras", () => {
@@ -27,10 +35,8 @@ describe("getInitials", () => {
 });
 
 describe("formatDate", () => {
-    it("formatea una fecha válida en formato local", () => {
-        const result = formatDate("2024-01-15");
-        expect(result).toContain("15");
-        expect(result).toContain("2024");
+    it("formatea una fecha válida como dd/mm/aaaa con día y mes de 2 dígitos", () => {
+        expect(formatDate("2026-03-05T10:00:00")).toBe("05/03/2026");
     });
 
     it("devuelve '-' si la fecha es null", () => {
@@ -55,6 +61,10 @@ describe("formatDateTime", () => {
 
     it("devuelve '-' si la fecha es null", () => {
         expect(formatDateTime(null)).toBe("-");
+    });
+
+    it("formatea como dd/mm/aaaa HH:mm", () => {
+        expect(formatDateTime("2026-03-05T09:07:00")).toBe("05/03/2026 09:07");
     });
 });
 
