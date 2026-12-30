@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useCallback, useRef } from "react";
-import { Box, Typography, IconButton, Badge, Menu, MenuItem, Breadcrumbs, CircularProgress, Alert } from "@mui/material";
+import { Box, Typography, IconButton, Badge, Button, Menu, MenuItem, Breadcrumbs, CircularProgress, Alert } from "@mui/material";
 import { Notifications as NotificationsIcon } from "@mui/icons-material";
 import { useNavigate } from "react-router-dom"; 
 import { notificationService } from "../../services/notificationService";
@@ -225,6 +225,8 @@ const TopBar = ({ breadcrumbs = [] }) => {
             paper: {
             ref: scrollRef,  
             elevation: 3, onScroll: handleScroll,
+            // MUI Menu closes on Tab, which would make the "Marcar todo" button unreachable.
+            onKeyDownCapture: (e) => { if (e.key === "Tab") e.stopPropagation(); },
             sx: { mt: 1.5, minWidth: 300, maxWidth: 450, maxHeight: 400, overflowY: "auto", borderRadius: 2 }
           }}}
           transformOrigin={{ horizontal: 'right', vertical: 'top' }}
@@ -233,13 +235,13 @@ const TopBar = ({ breadcrumbs = [] }) => {
           <Box sx={{ px: 2, py: 2, borderBottom: '1px solid', borderColor: 'border.soft', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
              <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '14px', color: 'text.primary' }}>Notificaciones</Typography>
              {unreadCount > 0 && (
-               <Typography 
-                 variant="caption" 
-                 onClick= {handleMarkAllAsRead}
-                 sx={{ px:2, color: 'primary.main', cursor: 'pointer', fontWeight: 600, fontSize: '11px', '&:hover': { textDecoration: 'underline' } }}
+               <Button
+                 size="small"
+                 onClick={handleMarkAllAsRead}
+                 sx={{ px: 2, minWidth: 0, textTransform: 'none', color: 'primary.main', fontWeight: 600, fontSize: '11px', '&:hover': { textDecoration: 'underline' }, '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2 } }}
                >
                  Marcar todo como leído
-               </Typography>
+               </Button>
              )}
           </Box>
           {error && (

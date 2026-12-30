@@ -211,14 +211,18 @@ describe("AuthCodeForm", () => {
         for (const input of inputs) {
             await user.tab();
             expect(input).toHaveFocus();
-            const style = getComputedStyle(input);
-            expect(style.outlineStyle).toBe("solid");
-            expect(style.outlineWidth).toBe("2px");
+            // jsdom cannot evaluate :focus-visible, so read the rule that applies to the input.
+            const rule = [...document.styleSheets]
+                .flatMap((sheet) => [...sheet.cssRules])
+                .find((r) => r.selectorText?.includes(":focus-visible") && input.matches(r.selectorText.replace(/:focus-visible/g, "")));
+            expect(rule).toBeTruthy();
+            expect(rule.style.outline).toMatch(/^2px solid/);
         }
         await user.tab();
         for (const input of inputs) {
             expect(input).not.toHaveFocus();
             expect(getComputedStyle(input).outlineStyle).not.toBe("solid");
+            expect(input.style.outline).toBe("");
         }
     });
 

@@ -39,10 +39,10 @@ const openMenu = async (user, label = "Notificaciones, 2 sin leer") => {
   return screen.findByRole("menu");
 };
 
-// Tab (cycling inside the modal menu) until the button is focused.
+// The menu opens on its first item and the button comes before it: Shift+Tab reaches it.
 const tabToButton = async (user) => {
   const btn = screen.getByRole("button", { name: NAME });
-  for (let i = 0; i < 6 && document.activeElement !== btn; i++) await user.tab();
+  for (let i = 0; i < 3 && document.activeElement !== btn; i++) await user.tab({ shift: true });
   return btn;
 };
 
@@ -110,8 +110,11 @@ describe("TopBar: Marcar todo como leído con teclado", () => {
     await openMenu(user);
     const btn = await tabToButton(user);
     expect(btn).toHaveFocus();
-    const style = getComputedStyle(btn);
-    expect(style.outlineStyle).toBe("solid");
-    expect(style.outlineWidth).toBe("2px");
+    // jsdom cannot evaluate :focus-visible, so read the rule that applies to the button.
+    const rule = [...document.styleSheets]
+      .flatMap((sheet) => [...sheet.cssRules])
+      .find((r) => r.selectorText?.includes(":focus-visible") && btn.matches(r.selectorText.replace(/:focus-visible/g, "")));
+    expect(rule).toBeTruthy();
+    expect(rule.style.outline).toMatch(/^2px solid/);
   });
 });
