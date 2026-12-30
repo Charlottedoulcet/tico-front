@@ -1,4 +1,4 @@
-import { Typography, Button } from "@mui/material";
+import { Typography, Button, CircularProgress } from "@mui/material";
 import AppModal from "../common/AppModal";
 
 const ConfirmModal = ({
@@ -11,6 +11,7 @@ const ConfirmModal = ({
     cancelLabel = "Cancelar",
     confirmColor = "primary",
     children,
+    loading = false,
 }) => (
     <AppModal
         open={open}
@@ -20,8 +21,15 @@ const ConfirmModal = ({
         actions={
             <>
                 <Button onClick={onClose}>{cancelLabel}</Button>
-                <Button onClick={onConfirm} variant="contained" color={confirmColor}>
-                    {confirmLabel}
+                <Button
+                    onClick={onConfirm}
+                    variant="contained"
+                    color={confirmColor}
+                    disabled={loading}
+                    aria-label={confirmLabel}
+                    aria-busy={loading}
+                >
+                    {loading ? <CircularProgress size={18} color="inherit" /> : confirmLabel}
                 </Button>
             </>
         }

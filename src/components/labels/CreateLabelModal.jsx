@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Box, Button, Typography, Fade } from "@mui/material";
+import { Box, Button, CircularProgress, Typography, Fade } from "@mui/material";
 import { CheckCircle as CheckCircleIcon } from "@mui/icons-material";
 import AppModal from "../common/AppModal";
 import LabelForm from "./LabelForm";
@@ -11,6 +11,7 @@ const CreateLabelModal = ({ open, onClose, onCreate, onError }) => {
         color, setColor,
         error, setError,
         isSuccess,
+        isSubmitting,
         cancelClose,
         reset,
         handleSubmit
@@ -37,8 +38,15 @@ const CreateLabelModal = ({ open, onClose, onCreate, onError }) => {
             actions={!isSuccess && (
                 <>
                     <Button onClick={handleClose} color="inherit">Cancelar</Button>
-                    <Button onClick={() => handleSubmit(handleClose)} variant="contained" color="primary">
-                        Guardar Etiqueta
+                    <Button
+                        onClick={() => handleSubmit(handleClose)}
+                        variant="contained"
+                        color="primary"
+                        disabled={isSubmitting}
+                        aria-label="Guardar Etiqueta"
+                        aria-busy={isSubmitting}
+                    >
+                        {isSubmitting ? <CircularProgress size={18} color="inherit" /> : "Guardar Etiqueta"}
                     </Button>
                 </>
             )}

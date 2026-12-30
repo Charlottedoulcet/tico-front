@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { Typography, TextField, Button, Alert, Checkbox, FormControlLabel, Box } from "@mui/material";
+import React, { useRef, useState } from "react";
+import { Typography, TextField, Button, Alert, Checkbox, FormControlLabel, Box, CircularProgress } from "@mui/material";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import AppModal from "../common/AppModal";
 import { getRole } from "../../utils/userHelpers";
@@ -8,6 +8,8 @@ const DeactivateUserModal = ({ open, onClose, user, onDeactivate }) => {
     const [reassignEmail, setReassignEmail] = useState("");
     const [wantsToReassign, setWantsToReassign] = useState(false);
     const [error, setError] = useState("");
+    const [submitting, setSubmitting] = useState(false);
+    const submittingRef = useRef(false);
 
     // Limpia el formulario al cerrar el modal o al cambiar de usuario, ajustado durante el render.
     const [prevOpen, setPrevOpen] = useState(open);
@@ -26,7 +28,10 @@ const DeactivateUserModal = ({ open, onClose, user, onDeactivate }) => {
 
     const hasActiveTickets = user.openTickets > 0;
 
+    const confirmText = hasActiveTickets && (getRole(user) === "ADMIN" || wantsToReassign) ? "Reasignar y desactivar" : "Desactivar usuario";
+
     const handleConfirm = async () => {
+        if (submittingRef.current) return;
         const isAdmin = getRole(user) === "ADMIN";
         const requiresEmail = hasActiveTickets && (isAdmin || wantsToReassign);
 
@@ -34,12 +39,17 @@ const DeactivateUserModal = ({ open, onClose, user, onDeactivate }) => {
             setError("Introduce el email del empleado que recibirá los tickets.");
             return;
         }
+        submittingRef.current = true;
+        setSubmitting(true);
         try {
             const finalEmail = requiresEmail ? reassignEmail.trim() : null;
             await onDeactivate(user.id, finalEmail);
             onClose();
         } catch {
             // The error is already reported by the caller; keep the modal open.
+        } finally {
+            submittingRef.current = false;
+            setSubmitting(false);
         }
     };
 
@@ -52,8 +62,8 @@ const DeactivateUserModal = ({ open, onClose, user, onDeactivate }) => {
             actions={
                 <>
                     <Button color="inherit" onClick={onClose}>Cancelar</Button>
-                    <Button variant="contained" color="error" onClick={handleConfirm}>
-                        {hasActiveTickets && (getRole(user) === "ADMIN" || wantsToReassign) ? "Reasignar y desactivar" : "Desactivar usuario"}
+                    <Button variant="contained" color="error" onClick={handleConfirm} disabled={submitting} aria-label={confirmText} aria-busy={submitting}>
+                        {submitting ? <CircularProgress size={18} color="inherit" /> : confirmText}
                     </Button>
                 </>
             }

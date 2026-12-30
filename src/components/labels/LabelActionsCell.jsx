@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Box, Link, Tooltip, Typography } from "@mui/material";
 import { Lock as LockIcon } from "@mui/icons-material";
 const actionLinkSx = (color) => ({
@@ -14,6 +14,25 @@ const BLOCKED_REASON = "Tiene tickets activos. Resuélvelos antes de desactivar.
 const LabelActionsCell = ({ label, isInactiveVariant, onEdit, onToggle, showReason = false }) => {
     const reasonId = useId();
     const canToggleOff = label.activeTickets === 0;
+    const [toggling, setToggling] = useState(false);
+    const togglingRef = useRef(false);
+    const mountedRef = useRef(true);
+    useEffect(() => {
+        mountedRef.current = true;
+        return () => { mountedRef.current = false; };
+    }, []);
+
+    const handleToggle = async () => {
+        if (togglingRef.current) return;
+        togglingRef.current = true;
+        setToggling(true);
+        try {
+            await onToggle(label);
+        } finally {
+            togglingRef.current = false;
+            if (mountedRef.current) setToggling(false);
+        }
+    };
     return (
         <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", flexWrap: showReason ? "wrap" : "nowrap" }}>
             {!isInactiveVariant && onEdit && (
@@ -31,7 +50,8 @@ const LabelActionsCell = ({ label, isInactiveVariant, onEdit, onToggle, showReas
                 {isInactiveVariant ? (
                     <Link
                         component="button"
-                        onClick={() => onToggle(label)}
+                        disabled={toggling}
+                        onClick={handleToggle}
                         sx={actionLinkSx("success.main")}
                     >
                         ACTIVAR
@@ -47,9 +67,9 @@ const LabelActionsCell = ({ label, isInactiveVariant, onEdit, onToggle, showReas
                         <span style={{ display: "flex", justifyContent: "center", width: "100%" }}>
                             <Link
                                 component="button"
-                                disabled={!canToggleOff}
+                                disabled={!canToggleOff || toggling}
                                 aria-describedby={showReason && !canToggleOff ? reasonId : undefined}
-                                onClick={() => canToggleOff && onToggle(label)}
+                                onClick={() => canToggleOff && handleToggle()}
                                 sx={{
                                     ...actionLinkSx(canToggleOff ? "error.main" : "text.disabled"),
                                     cursor: canToggleOff ? "pointer" : "not-allowed",
