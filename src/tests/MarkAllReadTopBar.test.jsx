@@ -46,6 +46,10 @@ const tabToButton = async (user) => {
   return btn;
 };
 
+// Unread items render bold (700), read ones regular (400).
+const weights = (menu) =>
+  within(menu).getAllByRole("menuitem").map((item) => getComputedStyle(within(item).getByText(/^Notificación \d/)).fontWeight);
+
 describe("TopBar: Marcar todo como leído con teclado", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -81,19 +85,22 @@ describe("TopBar: Marcar todo como leído con teclado", () => {
     expect(bell()).toHaveAccessibleName("Notificaciones");
     expect(screen.queryByRole("button", { name: NAME })).not.toBeInTheDocument();
     expect(within(menu).getAllByRole("menuitem")).toHaveLength(2);
+    expect(weights(menu)).toEqual(["400", "400"]);
   });
 
   it("si falla, restaura el contador y muestra el error", async () => {
     const user = userEvent.setup();
     notificationService.markAllAsRead.mockRejectedValue(new Error("boom"));
     renderTopBar();
-    await openMenu(user);
+    const menu = await openMenu(user);
+    expect(weights(menu)).toEqual(["700", "700"]);
     await tabToButton(user);
 
     await user.keyboard("{Enter}");
 
     expect(await screen.findByText("Error del servidor. No se han podido marcar.")).toBeInTheDocument();
     expect(bell()).toHaveAccessibleName("Notificaciones, 2 sin leer");
+    expect(weights(menu)).toEqual(["700", "700"]);
   });
 
   it("sin no leídas no se muestra el botón", async () => {
