@@ -14,6 +14,10 @@ This repository is the web app. The REST API is in [tico-back](https://github.co
 | --- | --- |
 | ![All tickets](docs/screenshots/all-tickets.png) | ![Ticket detail](docs/screenshots/ticket-detail.png) |
 
+| Employee: my tickets | Mobile |
+| --- | --- |
+| ![My tickets](docs/screenshots/employee.png) | <img src="docs/screenshots/mobile.png" alt="Mobile view" width="260"> |
+
 ## Run the whole app with one command
 
 You only need Docker. Clone both repositories side by side:
