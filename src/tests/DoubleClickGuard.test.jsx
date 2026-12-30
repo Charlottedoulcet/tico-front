@@ -28,6 +28,12 @@ vi.mock("../services/ticketService", () => ({
   closeTicket: vi.fn(),
 }));
 
+vi.mock("react-colorful", () => ({
+  HexColorPicker: ({ onChange }) => (
+    <button type="button" onClick={() => onChange("#123456")}>Elegir color de prueba</button>
+  ),
+}));
+
 import { labelService } from "../services/labelService";
 import { reopenTicket } from "../services/ticketService";
 
@@ -84,12 +90,16 @@ describe("Create label double click", () => {
     const user = userEvent.setup();
     render(wrap(<CreateHarness />));
     await user.type(screen.getByLabelText("Nombre de la etiqueta"), "Urgente");
+    await user.click(screen.getByRole("button", { name: /Elegir color de etiqueta/ }));
+    await user.click(screen.getByRole("button", { name: "Elegir color de prueba" }));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Elegir color de prueba" })).not.toBeInTheDocument());
     const btn = screen.getByRole("button", { name: "Guardar Etiqueta" });
     await user.dblClick(btn);
     await screen.findByText("Nombre duplicado");
     expect(labelService.createLabel).toHaveBeenCalledTimes(1);
     expect(screen.getByLabelText("Nombre de la etiqueta")).toHaveValue("Urgente");
-    expect(screen.getByText("#F28A2E")).toBeInTheDocument();
+    expect(screen.getByText("#123456")).toBeInTheDocument();
     await waitFor(() => expect(btn).toBeEnabled());
     await user.click(btn);
     await waitFor(() => expect(labelService.createLabel).toHaveBeenCalledTimes(2));
@@ -113,10 +123,15 @@ describe("Edit label double click", () => {
     labelService.updateLabel.mockImplementationOnce(() => slowFail("Nombre duplicado")).mockResolvedValue({});
     const user = userEvent.setup();
     render(wrap(<EditHarness />));
+    await user.click(screen.getByRole("button", { name: /Elegir color de etiqueta/ }));
+    await user.click(screen.getByRole("button", { name: "Elegir color de prueba" }));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Elegir color de prueba" })).not.toBeInTheDocument());
     const btn = screen.getByRole("button", { name: "Guardar Cambios" });
     await user.dblClick(btn);
     await screen.findByText("Nombre duplicado");
     expect(screen.getByLabelText("Nombre de la etiqueta")).toHaveValue("Nueva");
+    expect(screen.getByText("#123456")).toBeInTheDocument();
     await waitFor(() => expect(btn).toBeEnabled());
     await user.click(btn);
     await waitFor(() => expect(labelService.updateLabel).toHaveBeenCalledTimes(2));
