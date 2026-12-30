@@ -179,6 +179,16 @@ describe("estado de usuario: diálogo de edición", () => {
     await waitFor(() => expect(userService.toggleUserActive).toHaveBeenCalledTimes(1));
   });
 
+  it("pendiente: elegir Activo guarda sin toggle (supuesto)", async () => {
+    const user = userEvent.setup();
+    render(wrap(<UsersPage />));
+    const dialog = await openEdit(user, "Pendiente");
+    await choose(user, dialog, "Activo");
+    await user.click(within(dialog).getByRole("button", { name: "Guardar Cambios" }));
+    await waitFor(() => expect(userService.updateUser).toHaveBeenCalledTimes(1));
+    expect(userService.toggleUserActive).not.toHaveBeenCalled();
+  });
+
   it("el select de estado se usa con teclado y conserva su nombre (AC9)", async () => {
     const user = userEvent.setup();
     render(wrap(<UsersPage />));
@@ -200,5 +210,17 @@ describe("estado de usuario: diálogo de edición", () => {
     await user.click(within(dialog).getByRole("button", { name: "Guardar Cambios" }));
     expect(await screen.findByText("Fallo al activar")).toBeInTheDocument();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("si falla updateUser el diálogo sigue abierto, se avisa y no hay toggle (AC11)", async () => {
+    const user = userEvent.setup();
+    userService.updateUser.mockRejectedValue({ friendlyMessage: "Fallo al guardar" });
+    render(wrap(<UsersPage />));
+    const dialog = await openEdit(user, "Baja");
+    await choose(user, dialog, "Activo");
+    await user.click(within(dialog).getByRole("button", { name: "Guardar Cambios" }));
+    expect(await screen.findByText("Fallo al guardar")).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(userService.toggleUserActive).not.toHaveBeenCalled();
   });
 });
