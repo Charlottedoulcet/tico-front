@@ -2,7 +2,7 @@ import React from "react";
 import { describe, it, expect, beforeAll, afterEach, afterAll, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Routes, Route } from "react-router-dom";
+import { MemoryRouter, Routes, Route, useLocation } from "react-router-dom";
 import { ThemeProvider } from "@mui/material/styles";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
@@ -10,6 +10,7 @@ import { setupServer } from "msw/node";
 import theme from "../../styles/theme.js";
 import { AuthProvider } from "../../context/AuthContext.jsx";
 import LoginForm from "../../components/login/LoginForm.jsx";
+import ProtectedRoute from "../../routes/ProtectedRoute.jsx";
 
 const ADMIN_RESPONSE = {
   userId: 1,
@@ -115,5 +116,31 @@ describe("Integración — Flujo de login", () => {
     await waitFor(() => {
       expect(screen.getByText("Ocurrió un error inesperado")).toBeInTheDocument();
     });
+  });
+
+  it("ruta protegida sin sesión: redirige a /login y tras el login vuelve a la URL pedida con su query", async () => {
+    server.use(http.post("http://localhost:8080/login", () => HttpResponse.json(EMPLOYEE_RESPONSE)));
+    const Where = () => {
+      const { pathname, search } = useLocation();
+      return <div>Estás en {pathname + search}</div>;
+    };
+    render(
+      <ThemeProvider theme={theme}>
+        <AuthProvider>
+          <MemoryRouter initialEntries={["/detail-ticket/5?x=1"]}>
+            <Routes>
+              <Route path="/login" element={<LoginForm />} />
+              <Route path="/detail-ticket/:id" element={<ProtectedRoute><Where /></ProtectedRoute>} />
+              <Route path="/my-tickets" element={<div>Mis Tickets</div>} />
+            </Routes>
+          </MemoryRouter>
+        </AuthProvider>
+      </ThemeProvider>,
+    );
+
+    await fillAndSubmit("emp@cohispania.com", "password123");
+
+    expect(await screen.findByText("Estás en /detail-ticket/5?x=1")).toBeInTheDocument();
+    expect(screen.queryByText("Mis Tickets")).not.toBeInTheDocument();
   });
 });

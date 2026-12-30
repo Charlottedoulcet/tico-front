@@ -104,6 +104,46 @@ describe("CreateUserModal: envío", () => {
   });
 });
 
+describe("CreateUserModal: Enter", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it.each([["nombre", nameBox], ["email", emailBox]])("Enter en el campo %s envía una vez con los datos", async (_n, box) => {
+    const onCreate = vi.fn().mockResolvedValue({});
+    const { user, onClose } = setup(onCreate);
+    await fill(user);
+    await user.type(box(), "{Enter}");
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(onCreate).toHaveBeenCalledTimes(1);
+    expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ name: "Ana", email: "ana@test.com" }));
+  });
+
+  it("Enter mientras hay un envío pendiente no envía otra vez", async () => {
+    const pending = deferred();
+    const onCreate = vi.fn(() => pending.promise);
+    const { user } = setup(onCreate);
+    await fill(user);
+    await user.type(nameBox(), "{Enter}");
+    await user.type(nameBox(), "{Enter}");
+    expect(onCreate).toHaveBeenCalledTimes(1);
+    await act(async () => pending.resolve());
+  });
+
+  it("Enter con un error del servidor muestra los errores y mantiene el diálogo abierto", async () => {
+    const onCreate = vi.fn().mockRejectedValue(badRequest(ALL_ERRORS));
+    const { user, onClose } = setup(onCreate);
+    await fill(user);
+    await user.type(emailBox(), "{Enter}");
+
+    expect(await screen.findByText("Error nombre")).toBeInTheDocument();
+    expect(screen.getByText("Error email")).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(nameBox()).toHaveValue("Ana");
+  });
+});
+
 describe("CreateUserModal: errores del servidor", () => {
   beforeEach(() => {
     vi.clearAllMocks();

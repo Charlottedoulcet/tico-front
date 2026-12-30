@@ -33,10 +33,10 @@ vi.mock("../components/common/TicoLogo.jsx", () => ({
 
 import * as authService from "../services/authService.js";
 
-const renderLoginForm = () =>
+const renderLoginForm = (state) =>
   render(
     <ThemeProvider theme={theme}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[{ pathname: "/login", state }]}>
         <LoginForm />
       </MemoryRouter>
     </ThemeProvider>,
@@ -185,5 +185,42 @@ describe("LoginForm", () => {
     await waitFor(() => {
       expect(mockLogin).toHaveBeenCalledWith(mockResponse);
     });
+  });
+
+  const loginAs = async (role) => {
+    authService.login.mockResolvedValueOnce({ user: { id: 1, name: "U", email: "u@test.com", roles: [role] } });
+    await userEvent.type(screen.getByPlaceholderText("tu.nombre@cohispania.com"), "u@test.com");
+    await userEvent.type(screen.getByPlaceholderText("••••••••"), "password123");
+    await userEvent.click(screen.getByRole("button", { name: /iniciar sesión/i }));
+  };
+
+  it("tras el login navega a state.from, con su query", async () => {
+    renderLoginForm({ from: "/detail-ticket/5?x=1" });
+    await loginAs("ROLE_EMPLOYEE");
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/detail-ticket/5?x=1", { replace: true }));
+  });
+
+  it("un no admin con from a una ruta de admin va a /my-tickets", async () => {
+    renderLoginForm({ from: "/users" });
+    await loginAs("ROLE_EMPLOYEE");
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/my-tickets", { replace: true }));
+  });
+
+  it("un no admin con from a /Users/ (otra grafía) va a /my-tickets", async () => {
+    renderLoginForm({ from: "/Users/" });
+    await loginAs("ROLE_EMPLOYEE");
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/my-tickets", { replace: true }));
+  });
+
+  it("un admin con from a /users va a /users", async () => {
+    renderLoginForm({ from: "/users" });
+    await loginAs("ROLE_ADMIN");
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/users", { replace: true }));
+  });
+
+  it.each(["//evil.com", "https://x", "/login", "/login/", "/LOGIN?x=1"])("ignora un from no válido (%s)", async (from) => {
+    renderLoginForm({ from });
+    await loginAs("ROLE_ADMIN");
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/all-tickets", { replace: true }));
   });
 });

@@ -37,9 +37,10 @@ const CreateLabelModal = ({ open, onClose, onCreate, onError }) => {
             maxWidth="xs"
             actions={!isSuccess && (
                 <>
-                    <Button onClick={handleClose} color="inherit">Cancelar</Button>
+                    <Button type="button" onClick={handleClose} color="inherit">Cancelar</Button>
                     <Button
-                        onClick={() => handleSubmit(handleClose)}
+                        type="submit"
+                        form="create-label-form"
                         variant="contained"
                         color="primary"
                         disabled={isSubmitting}
@@ -61,14 +62,20 @@ const CreateLabelModal = ({ open, onClose, onCreate, onError }) => {
                     </Box>
                 </Fade>
             ) : (
-                <LabelForm
-                    name={name}
-                    setName={(v) => { setName(v); setError(""); setFieldErrors({}); }}
-                    color={color}
-                    setColor={(v) => { setColor(v); setError(""); }}
-                    error={error}
-                    fieldErrors={fieldErrors}
-                />
+                <form
+                    id="create-label-form"
+                    onSubmit={(e) => { e.preventDefault(); handleSubmit(handleClose); }}
+                    noValidate
+                >
+                    <LabelForm
+                        name={name}
+                        setName={(v) => { setName(v); setError(""); setFieldErrors({}); }}
+                        color={color}
+                        setColor={(v) => { setColor(v); setError(""); }}
+                        error={error}
+                        fieldErrors={fieldErrors}
+                    />
+                </form>
             )}
         </AppModal>
     );

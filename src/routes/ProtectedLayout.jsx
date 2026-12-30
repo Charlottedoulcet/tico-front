@@ -8,6 +8,7 @@ import Typography from "@mui/material/Typography";
 import MenuIcon from "@mui/icons-material/Menu";
 import Navbar from "../components/layout/Navbar";
 import TopBar from "../components/layout/TopBar";
+import { useAuth } from "../context/useAuth";
 
 const BREADCRUMBS_MAP = {
   "/my-tickets": [{ label: "Tickets" }, { label: "Mis tickets" }],
@@ -25,12 +26,13 @@ export default function ProtectedLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const location = useLocation(); 
+  const { hasRole } = useAuth();
   let currentBreadcrumbs = BREADCRUMBS_MAP[location.pathname] || [];
 
   const ticketDetailMatch = matchPath("/detail-ticket/:id", location.pathname);
   if (ticketDetailMatch) {
       const ticketId = ticketDetailMatch.params.id;
-      const lastPage = location.state?.fromPath || "/my-tickets";
+      const lastPage = location.state?.fromPath || (hasRole("ADMIN") ? "/all-tickets" : "/my-tickets");
       currentBreadcrumbs = [
           { label: "Volver a la lista", href: lastPage },
           { label: `TIC-${ticketId}` }
