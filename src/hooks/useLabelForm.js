@@ -4,6 +4,7 @@ export const useLabelForm = ({ mode = "create", onSuccess, onError }) => {
     const [name, setName] = useState("");
     const [color, setColor] = useState("#f28a2e");
     const [error, setError] = useState("");
+    const [fieldErrors, setFieldErrors] = useState({});
     const [isSuccess, setIsSuccess] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const submittingRef = useRef(false);
@@ -27,6 +28,7 @@ export const useLabelForm = ({ mode = "create", onSuccess, onError }) => {
         setName("");
         setColor("#f28a2e");
         setError("");
+        setFieldErrors({});
         setIsSuccess(false);
     }, [cancelClose]);
 
@@ -34,6 +36,7 @@ export const useLabelForm = ({ mode = "create", onSuccess, onError }) => {
         setName(label.name);
         setColor(label.color);
         setError("");
+        setFieldErrors({});
     }, []);
 
     const handleSubmit = useCallback(async (onClose, labelRef) => {
@@ -51,10 +54,17 @@ export const useLabelForm = ({ mode = "create", onSuccess, onError }) => {
                 onClose();
             }
         } catch (err) {
-            const msg = err.friendlyMessage || (mode === "create"
-                ? "No se pudo crear la etiqueta"
-                : "No se pudo actualizar la etiqueta");
-            setError(msg);
+            const errores = err?.response?.data?.errores;
+            if (errores && typeof errores === "object" && Object.keys(errores).length > 0) {
+                setError("");
+                setFieldErrors(errores);
+            } else {
+                const msg = err.friendlyMessage || (mode === "create"
+                    ? "No se pudo crear la etiqueta"
+                    : "No se pudo actualizar la etiqueta");
+                setFieldErrors({});
+                setError(msg);
+            }
             onError?.(err);
         } finally {
             submittingRef.current = false;
@@ -62,5 +72,5 @@ export const useLabelForm = ({ mode = "create", onSuccess, onError }) => {
         }
     }, [mode, name, color, onSuccess, onError]);
 
-    return { name, setName, color, setColor, error, setError, isSuccess, isSubmitting, load, cancelClose, reset, handleSubmit };
+    return { name, setName, color, setColor, error, setError, fieldErrors, setFieldErrors, isSuccess, isSubmitting, load, cancelClose, reset, handleSubmit };
 };

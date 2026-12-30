@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Box, ButtonBase, Typography, Popover, FormHelperText, TextField } from "@mui/material";
 import { HexColorPicker } from "react-colorful";
 
-const LabelForm = ({ name, setName, color, setColor, error }) => {
+const LabelForm = ({ name, setName, color, setColor, error, fieldErrors = {} }) => {
     const [anchorEl, setAnchorEl] = useState(null);
 
     return (
@@ -12,8 +12,9 @@ const LabelForm = ({ name, setName, color, setColor, error }) => {
                 fullWidth
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                error={!!error && !name}
-                slotProps={{ htmlInput: { "aria-describedby": error ? "label-form-error" : undefined } }}
+                error={Boolean(fieldErrors.name) || (!!error && !name)}
+                helperText={fieldErrors.name}
+                slotProps={{ htmlInput: error ? { "aria-describedby": "label-form-error" } : {} }}
                 size="small"
             />
 

@@ -9,7 +9,7 @@ const CreateLabelModal = ({ open, onClose, onCreate, onError }) => {
     const {
         name, setName,
         color, setColor,
-        error, setError,
+        error, setError, fieldErrors, setFieldErrors,
         isSuccess,
         isSubmitting,
         cancelClose,
@@ -63,10 +63,11 @@ const CreateLabelModal = ({ open, onClose, onCreate, onError }) => {
             ) : (
                 <LabelForm
                     name={name}
-                    setName={(v) => { setName(v); setError(""); }}
+                    setName={(v) => { setName(v); setError(""); setFieldErrors({}); }}
                     color={color}
                     setColor={(v) => { setColor(v); setError(""); }}
                     error={error}
+                    fieldErrors={fieldErrors}
                 />
             )}
         </AppModal>

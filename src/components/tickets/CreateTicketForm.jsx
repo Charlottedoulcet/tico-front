@@ -188,12 +188,12 @@ export default function CreateTicketForm() {
 
         <Box sx={{ flex: 1 }}>
           <Box component="label" id="ticket-priority-label" htmlFor="ticket-priority" sx={{ ...labelText, display: "block", mb: "6px" }}>
-            Prioridad
+            Prioridad <Box component="span" sx={{ color: "primary.main" }}>*</Box>
           </Box>
           <Select
             id="ticket-priority"
             labelId="ticket-priority-label"
-            SelectDisplayProps={{ "aria-describedby": errors.priority ? "ticket-priority-error" : undefined }}
+            SelectDisplayProps={{ "aria-required": "true", "aria-describedby": errors.priority? "ticket-priority-error" : undefined }}
             name="priority"
             value={form.priority}
             onChange={handleChange}

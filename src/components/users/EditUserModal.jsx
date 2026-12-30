@@ -14,9 +14,11 @@ const EditUserModal = ({ open, onClose, onEdit, onError, onNeedsReassign, user }
 
     // Recarga el formulario cuando cambia el usuario editado, ajustado
     // durante el render en vez de en un efecto.
+    const [errors, setErrors] = useState({});
     const [prevUser, setPrevUser] = useState(user);
     if (user !== prevUser) {
         setPrevUser(user);
+        setErrors({});
         if (user) setFormData({
             name: user.name || "",
             email: user.email || "",
@@ -45,19 +47,30 @@ const EditUserModal = ({ open, onClose, onEdit, onError, onNeedsReassign, user }
             
             onClose();
         } catch (err) {
-            onError(err);
+            const fieldErrors = err?.response?.data?.errores;
+            if (fieldErrors && typeof fieldErrors === "object" && Object.keys(fieldErrors).length > 0) {
+                setErrors(fieldErrors);
+            } else {
+                setErrors({});
+                onError(err);
+            }
         }
+    };
+
+    const handleClose = () => {
+        setErrors({});
+        onClose();
     };
 
     return (
         <AppModal
             open={open}
-            onClose={onClose}
+            onClose={handleClose}
             title="Editar Usuario"
             maxWidth="sm"
             actions={
                 <>
-                    <Button color="inherit" onClick={onClose}>Cancelar</Button>
+                    <Button color="inherit" onClick={handleClose}>Cancelar</Button>
                     <Button variant="contained" color="primary" onClick={handleSubmit}>Guardar Cambios</Button>
                 </>
             }
@@ -67,7 +80,9 @@ const EditUserModal = ({ open, onClose, onEdit, onError, onNeedsReassign, user }
             onChange={(e) => {
                 const { name, value } = e.target;
                 setFormData(prev => ({ ...prev, [name]: value }));
+                setErrors(prev => ({ ...prev, [name]: undefined }));
             }}
+            errors={errors}
             subtitle="Modifica los datos del usuario"
             showStatus
             showPending={!!user && getUserStatus(user) === "PENDING"}

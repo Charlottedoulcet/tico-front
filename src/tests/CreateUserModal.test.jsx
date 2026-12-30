@@ -261,6 +261,7 @@ describe("EditUserModal: errores del servidor", () => {
 
   it("un 400 con errores muestra cada mensaje en su campo, sin snackbar y conservando valores", async () => {
     const { user, onError, onClose } = setupEdit(vi.fn().mockRejectedValue(badRequest(ALL_ERRORS)));
+    await fill(user);
     await user.click(save());
 
     expect(await screen.findByText("Error nombre")).toBeInTheDocument();
