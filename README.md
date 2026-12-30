@@ -84,6 +84,9 @@ La aplicación consume una API REST en Spring Boot ([ver README Backend](../tico
 
 ```
 index.html                             → Plantilla HTML (raíz del repositorio)
+Dockerfile                             → Imagen multi-etapa: build con Node y servidor nginx
+.dockerignore                          → Archivos excluidos del contexto de build de Docker
+nginx/default.conf.template            → Configuración de nginx (fallback del router, caché y cabeceras de seguridad)
 src/
 │
 ├── components/
@@ -337,6 +340,8 @@ Los tests de integración montan componentes reales junto con el `AuthProvider` 
 | `npm run test`          | Ejecutar tests con Vitest                     |
 | `npm run test:ui`       | Ejecutar tests con interfaz gráfica           |
 | `npm run test:coverage` | Ejecutar tests con informe de cobertura       |
+| `docker build --build-arg VITE_API_URL=<url-api> -t tico-front .` | Construir la imagen Docker |
+| `docker run -p 8080:80 tico-front` | Ejecutar la imagen en `http://localhost:8080` |
 
 ---
 
@@ -358,13 +363,18 @@ npm test -- --run
 npm run build
 ```
 
-El workflow solo comprueba el código: el despliegue sigue haciéndose en Render. Para impedir el merge con checks fallidos, se puede marcar **CI** como obligatorio en las reglas de protección de ramas de GitHub.
+El workflow solo comprueba el código: no despliega la aplicación. Para impedir el merge con checks fallidos, se puede marcar **CI** como obligatorio en las reglas de protección de ramas de GitHub.
 
 ---
 
-## 🚀 Despliegue en Render
+## 🚀 Despliegue
 
-Este frontend se despliega como **Static Site**. El [backend](https://github.com/TicoFemcoders/tico_backEnd)
+El frontend se puede desplegar en Render (Static Site) o con Docker. Ambas opciones son
+equivalentes: elige la que encaje con tu infraestructura.
+
+### Despliegue en Render
+
+Una opción es desplegarlo como **Static Site**. El [backend](https://github.com/TicoFemcoders/tico_backEnd)
 incluye un `render.yaml` (Blueprint) que crea la base de datos, el backend y este frontend
 (referenciando este repo) en un solo paso — es la vía recomendada, ver su README, sección
 "Despliegue en Render".
@@ -380,6 +390,27 @@ Para desplegarlo manualmente en su lugar:
 5. Añade una regla de *rewrite* para que las rutas de React Router funcionen al refrescar o
    entrar directamente en una URL como `/tickets`: **Redirects/Rewrites** → origen `/*`,
    destino `/index.html`, tipo `Rewrite`.
+
+### Despliegue con Docker
+
+La imagen (`Dockerfile`) compila la app con Node 22.12.0 y la sirve con nginx en el puerto 80.
+
+```bash
+docker build --build-arg VITE_API_URL=https://api.example.com -t tico-front .
+docker run -p 8080:80 tico-front
+```
+
+La aplicación queda disponible en `http://localhost:8080`.
+
+- `VITE_API_URL` es un argumento de **build**: Vite la incrusta en el JavaScript y el mismo
+  valor (solo esquema, host y puerto) se usa en `connect-src` de la política CSP. Para cambiar
+  la dirección de la API hay que **reconstruir la imagen**; no se puede cambiar al arrancar el contenedor.
+- nginx (`nginx/default.conf.template`) devuelve `index.html` en cualquier ruta de la app, así que
+  abrir o recargar `/my-tickets` funciona; un archivo con extensión que no existe (p. ej.
+  `/assets/x.js`) devuelve `404`.
+- Todas las respuestas llevan `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` y una
+  `Content-Security-Policy` que limita los scripts a `'self'`.
+- `.dockerignore` deja fuera `node_modules`, `dist`, `.git` y los archivos `.env*`.
 
 ---
 
