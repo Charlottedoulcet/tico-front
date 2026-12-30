@@ -6,12 +6,12 @@ import LoginForm from "../components/login/LoginForm";
 import { useAuth } from "../context/useAuth";
 
 export default function LoginPage() {
-  const { token, hasRole } = useAuth();
+  const { user, hasRole } = useAuth();
   const [searchParams] = useSearchParams();
   const justActivated = searchParams.get("activated") === "1";
   const justReset = searchParams.get("reset") === "1";
 
-  if (token) {
+  if (user) {
     return <Navigate to={hasRole("ADMIN") ? "/all-tickets" : "/my-tickets"} replace />;
   }
 

@@ -33,9 +33,9 @@ vi.mock("../pages/LabelsPage", () => ({ default: () => <div /> }));
 import { useAuth } from "../context/useAuth";
 import { router } from "../routes/router";
 
-const LOGGED_OUT = { token: null, hasRole: () => false };
-const USER = { token: "t", hasRole: () => false };
-const ADMIN = { token: "t", hasRole: (r) => r === "ADMIN" };
+const LOGGED_OUT = { user: null, hasRole: () => false };
+const USER = { user: { userId: 1 }, hasRole: () => false };
+const ADMIN = { user: { userId: 2 }, hasRole: (r) => r === "ADMIN" };
 
 const renderAt = (path) => {
   const memory = createMemoryRouter(router.routes, { initialEntries: [path] });
