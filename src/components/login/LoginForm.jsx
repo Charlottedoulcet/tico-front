@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import TextField from "@mui/material/TextField";
@@ -10,9 +10,11 @@ import { useAuth } from "../../context/useAuth";
 import * as authService from "../../services/authService";
 import ForgotPasswordModal from "../login/ForgotPasswordModal";
 import TicoLogo from "../common/TicoLogo";
+import { getPostLoginPath } from "../../utils/loginRedirect";
 
 export default function LoginForm() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { login } = useAuth();
 
   const [form, setForm] = useState({ email: "", password: "" });
@@ -37,11 +39,8 @@ export default function LoginForm() {
       const response = await authService.login(form);
       login(response);
 
-      if (response.user.roles?.includes("ROLE_ADMIN")) {
-        navigate("/all-tickets", { replace: true });
-      } else {
-        navigate("/my-tickets", { replace: true });
-      }
+      const isAdmin = Boolean(response.user.roles?.includes("ROLE_ADMIN"));
+      navigate(getPostLoginPath(location.state?.from, isAdmin), { replace: true });
     } catch (err) {
       setError(  err.response?.status === 401 
           ? "Credenciales incorrectas. Comprueba tu email y contraseña."

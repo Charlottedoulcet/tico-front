@@ -1,9 +1,10 @@
 import React, { useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link as RouterLink, useNavigate, useSearchParams } from "react-router-dom";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import TextField from "@mui/material/TextField";
 import Alert from "@mui/material/Alert";
+import Link from "@mui/material/Link";
 import CircularProgress from "@mui/material/CircularProgress";
 import CodeInputs from "./CodeInputs";
 
@@ -66,6 +67,19 @@ export default function AuthCodeForm({ title, buttonLabel, submitFn, resendFn, s
       setError(getServerMessage(err) || GENERIC_ERROR);
     }
   };
+
+  if (!email) {
+    return (
+      <Box sx={{ width: "100%", maxWidth: 420 }}>
+        <Alert severity="warning" sx={{ mb: 2, fontSize: "13px" }}>
+          Falta el correo electrónico en el enlace, así que no podemos continuar. Vuelve al inicio de sesión e inténtalo de nuevo.
+        </Alert>
+        <Link component={RouterLink} to="/login" sx={{ fontSize: "13px" }}>
+          Volver al inicio de sesión
+        </Link>
+      </Box>
+    );
+  }
 
   return (
     <Box

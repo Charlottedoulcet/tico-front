@@ -104,7 +104,7 @@ describe("Permisos del detalle por id de usuario", () => {
   });
 
   it("un admin con otro id no puede entrar en edición de prioridad y etiquetas", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
     renderAll(adminUser({ id: 21 }), baseTicket);
     await user.click(screen.getByRole("button", { name: "Cambiar" }));
     expect(screen.queryByRole("button", { name: "Guardar Cambios" })).not.toBeInTheDocument();
@@ -113,7 +113,7 @@ describe("Permisos del detalle por id de usuario", () => {
   });
 
   it("un admin sin id no puede editar ni reasignar el ticket", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
     const noIds = { ...baseTicket, assignedToId: undefined };
     renderAll(adminUser({ id: undefined }), noIds);
     expect(screen.queryByText("ASIGNAR ADMINISTRADOR")).not.toBeInTheDocument();

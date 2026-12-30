@@ -22,6 +22,7 @@ const PriorityAndLabelsPanel = ({ ticket, isAssignedToMe, isClosed, onRefresh })
     } = useTicketAttributes({ ticket, onRefresh });
 
     const canEdit = isAssignedToMe && !isClosed;
+    const notAssigned = !isAssignedToMe && !isClosed;
     const blocker = useBlocker(isEditing);
     const handleStartEdit = () => {
         if (canEdit) setIsEditing(true);
@@ -105,11 +106,17 @@ const PriorityAndLabelsPanel = ({ ticket, isAssignedToMe, isClosed, onRefresh })
                     variant={isEditing ? "contained" : "outlined"}
                     color={isEditing ? "success" : "primary"}
                     size="small"
-                    onClick={isEditing ? () => setOpenConfirm(true) : handleStartEdit} disabled={isUpdating || (isClosed && !isEditing)}
+                    onClick={isEditing ? () => setOpenConfirm(true) : handleStartEdit} disabled={isUpdating || (isClosed && !isEditing) || notAssigned}
+                    aria-describedby={notAssigned ? "edit-restriction" : undefined}
                     sx={{ mt: 2, textTransform: "none", borderRadius: 1.5 }}
                 >
                     {isEditing ? "Guardar Cambios" : isClosed ? "Ticket Cerrado" : "Cambiar"}
                 </Button>
+                {notAssigned && (
+                    <Typography id="edit-restriction" variant="caption" sx={{ display: "block", mt: 1, color: "text.secondary" }}>
+                        Solo quien tiene asignado el ticket puede cambiar la prioridad y las etiquetas.
+                    </Typography>
+                )}
                 {isEditing && (
                     <Button fullWidth size="small" sx={{ mt: 1, textTransform: "none" }} onClick={handleCancel}>
                         Cancelar

@@ -16,7 +16,8 @@ const CreateUserModal = ({ open, onClose, onCreate, onError }) => {
         setErrors((prev) => ({ ...prev, [name]: undefined }));
     };
 
-    const handleSubmit = async () => {
+    const handleSubmit = async (e) => {
+        e.preventDefault();
         if (submittingRef.current) return;
         submittingRef.current = true;
         setSubmitting(true);
@@ -54,10 +55,11 @@ const CreateUserModal = ({ open, onClose, onCreate, onError }) => {
             maxWidth="sm"
             actions={
                 <>
-                    <Button variant="outlined" onClick={handleClose} disabled={submitting}>Cancelar</Button>
+                    <Button type="button" variant="outlined" onClick={handleClose} disabled={submitting}>Cancelar</Button>
                     <Button
                         variant="contained"
-                        onClick={handleSubmit}
+                        type="submit"
+                        form="create-user-form"
                         disabled={submitting}
                         aria-label="Crear Usuario"
                         aria-busy={submitting}
@@ -67,12 +69,15 @@ const CreateUserModal = ({ open, onClose, onCreate, onError }) => {
                 </>
             }
         >
-            <UserForm
-            formData={formData}
-            onChange={handleChange}
-            errors={errors}
-            subtitle="Rellena los datos del nuevo usuario"
-        />
+            <form id="create-user-form" onSubmit={handleSubmit} noValidate>
+                <button type="submit" hidden />
+                <UserForm
+                    formData={formData}
+                    onChange={handleChange}
+                    errors={errors}
+                    subtitle="Rellena los datos del nuevo usuario"
+                />
+            </form>
         </AppModal>
     );
 };
