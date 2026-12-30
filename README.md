@@ -418,7 +418,7 @@ El estado de autenticación se gestiona con un **React Context** (`AuthContext`)
 - `RoleRoute` restringe el acceso a las páginas exclusivas de ADMIN (usuarios, etiquetas, todos los tickets, tickets asignados).
 - `Navbar` adapta sus ítems de menú en función del rol del usuario.
 - `api.js` envía `X-CSRF-TOKEN` (obtenido de `GET /api/auth/csrf` y guardado solo en memoria) en cada POST, PUT, PATCH y DELETE, salvo login, activación y restablecimiento de contraseña, y redirige a `/login` ante un `401`.
-- El logout llama a `POST /api/auth/logout` y limpia el usuario local aunque la llamada falle.
+- El logout llama a `POST /api/auth/logout` y limpia el usuario local aunque la llamada falle; en ese caso se muestra un aviso de que la sesión del servidor puede seguir activa, con un botón para reintentar.
 
 ---
 

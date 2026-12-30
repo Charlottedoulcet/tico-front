@@ -36,6 +36,16 @@ const loadCsrfToken = () => {
   return csrfPending;
 };
 
+// Returns the token of the current generation: if a login/logout happens while /csrf is
+// pending, the stale value is discarded and the token is fetched again.
+const getCsrfToken = async () => {
+  for (;;) {
+    const generation = csrfGeneration;
+    const token = csrfToken ?? (await loadCsrfToken());
+    if (generation === csrfGeneration) return token;
+  }
+};
+
 const UNSAFE_METHODS = ["post", "put", "patch", "delete"];
 const CSRF_EXEMPT = ["/login", "/api/activation/", "/api/auth/password/"];
 
@@ -43,7 +53,7 @@ api.interceptors.request.use(async (config) => {
   const url = config.url ?? "";
   const needsCsrf = UNSAFE_METHODS.includes((config.method ?? "get").toLowerCase()) && !CSRF_EXEMPT.some((prefix) => url.startsWith(prefix));
   if (needsCsrf) {
-    config.headers["X-CSRF-TOKEN"] = csrfToken ?? (await loadCsrfToken());
+    config.headers["X-CSRF-TOKEN"] = await getCsrfToken();
   }
   return config;
 });

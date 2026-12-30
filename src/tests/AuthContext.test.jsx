@@ -158,6 +158,43 @@ describe("AuthContext", () => {
     expect(screen.getByTestId("user").textContent).toBe("null");
   });
 
+  it("si falla el logout del servidor avisa de que la sesión puede seguir activa y permite reintentar", async () => {
+    authService.fetchCurrentUser.mockResolvedValue(ANA);
+    authService.logout.mockRejectedValueOnce({ response: { status: 500 } });
+    renderWithProvider();
+    await waitFor(() => expect(screen.getByTestId("user").textContent).toBe("Ana"));
+
+    await act(async () => {
+      screen.getByText("logout").click();
+    });
+
+    expect(screen.getByTestId("user").textContent).toBe("null");
+    expect(screen.getByText(/Es posible que siga activa/)).toBeInTheDocument();
+
+    await act(async () => {
+      screen.getByRole("button", { name: "Reintentar" }).click();
+    });
+
+    expect(authService.logout).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(screen.queryByText(/Es posible que siga activa/)).not.toBeInTheDocument());
+  });
+
+  it("un localStorage que lanza error no impide cargar /me ni cerrar sesión localmente", async () => {
+    authService.fetchCurrentUser.mockResolvedValue(ANA);
+    const spy = vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    renderWithProvider();
+    await waitFor(() => expect(screen.getByTestId("user").textContent).toBe("Ana"));
+
+    await act(async () => {
+      screen.getByText("logout").click();
+    });
+
+    expect(screen.getByTestId("user").textContent).toBe("null");
+    spy.mockRestore();
+  });
+
   it("useAuth lanza error si se usa fuera del AuthProvider", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(() => render(<TestComponent />)).toThrow("useAuth debe usarse dentro de un AuthProvider");

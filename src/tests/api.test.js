@@ -62,7 +62,12 @@ describe("api.js: cookie de sesión y CSRF", () => {
     csrfGate = null;
     await authService.login({ email: "a@b.c", password: "x" });
     release();
-    await firstWrite;
+    const firstResponse = await firstWrite;
+
+    // The write that waited for the old /csrf is sent with the new session's value.
+    expect(firstResponse.config.headers["X-CSRF-TOKEN"]).toBe("csrf-2");
+    expect(lastTo("POST", "/api/tickets").headers.get("x-csrf-token")).toBe("csrf-2");
+    expect(csrfCalls).toBe(2);
 
     await api.post("/api/tickets", {});
     expect(csrfCalls).toBe(2);
