@@ -46,6 +46,21 @@ const renderForm = (email = "test@cohispania.com") =>
         </ThemeProvider>
     );
 
+// The module is mocked above; render the real one for the focus tests.
+const renderRealCodeInputs = async () => {
+    const { default: RealCodeInputs } = await vi.importActual("../components/auth/CodeInputs.jsx");
+    const Harness = () => {
+        const [value, setValue] = React.useState(["", "", "", "", "", ""]);
+        return <RealCodeInputs value={value} onChange={setValue} />;
+    };
+    render(
+        <ThemeProvider theme={theme}>
+            <Harness />
+        </ThemeProvider>
+    );
+    return Array.from({ length: 6 }, (_, i) => screen.getByRole("textbox", { name: `Dígito ${i + 1} de 6` }));
+};
+
 describe("AuthCodeForm", () => {
 
     beforeEach(() => {
@@ -188,6 +203,42 @@ describe("AuthCodeForm", () => {
         await userEvent.click(screen.getByText(/no he recibido el código/i));
         expect(await screen.findByRole("alert")).toHaveTextContent(GENERIC);
         expect(screen.queryByText(/No se ha podido reenviar el código/)).not.toBeInTheDocument();
+    });
+
+    it("CodeInputs: cada input muestra foco visible al tabular y lo pierde al salir", async () => {
+        const user = userEvent.setup();
+        const inputs = await renderRealCodeInputs();
+        for (const input of inputs) {
+            await user.tab();
+            expect(input).toHaveFocus();
+            // jsdom cannot evaluate :focus-visible, so read the rule that applies to the input.
+            const rule = [...document.styleSheets]
+                .flatMap((sheet) => [...sheet.cssRules])
+                .find((r) => r.selectorText?.includes(":focus-visible") && input.matches(r.selectorText.replace(/:focus-visible/g, "")));
+            expect(rule).toBeTruthy();
+            expect(rule.style.outline).toMatch(/^2px solid/);
+        }
+        await user.tab();
+        for (const input of inputs) {
+            expect(input).not.toHaveFocus();
+            expect(getComputedStyle(input).outlineStyle).not.toBe("solid");
+            expect(input.style.outline).toBe("");
+        }
+    });
+
+    it("CodeInputs: escribir avanza, Backspace en vacío retrocede y pegar rellena los seis", async () => {
+        const user = userEvent.setup();
+        const inputs = await renderRealCodeInputs();
+        await user.click(inputs[0]);
+        await user.keyboard("a");
+        expect(inputs[0]).toHaveValue("A");
+        expect(inputs[1]).toHaveFocus();
+        await user.keyboard("{Backspace}");
+        expect(inputs[0]).toHaveFocus();
+
+        await user.click(inputs[0]);
+        await user.paste("xyz789");
+        expect(inputs.map((i) => i.value).join("")).toBe("XYZ789");
     });
 
     it("un reenvío fallido no inicia el enfriamiento", async () => {
