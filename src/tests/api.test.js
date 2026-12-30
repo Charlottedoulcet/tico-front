@@ -154,7 +154,7 @@ describe("api.js: errores de sesión", () => {
 
   beforeEach(() => {
     localStorage.clear();
-    vi.stubGlobal("location", { href: "" });
+    vi.stubGlobal("location", { href: "", pathname: "/my-tickets" });
     resRejected = api.interceptors.response.handlers[0].rejected;
   });
 
@@ -163,14 +163,14 @@ describe("api.js: errores de sesión", () => {
     vi.restoreAllMocks();
   });
 
-  it("401 en una llamada normal redirige a /login sin tocar localStorage", async () => {
+  it("401 en una llamada normal redirige a /login?expired=1 sin tocar localStorage", async () => {
     const setItem = vi.spyOn(localStorage, "setItem");
     const removeItem = vi.spyOn(localStorage, "removeItem");
     const error = { response: { status: 401, data: {} }, config: { url: "/api/tickets" } };
 
     await expect(resRejected(error)).rejects.toBeDefined();
 
-    expect(window.location.href).toBe("/login");
+    expect(window.location.href).toBe("/login?expired=1");
     expect(setItem).not.toHaveBeenCalled();
     expect(removeItem).not.toHaveBeenCalled();
   });
@@ -186,6 +186,25 @@ describe("api.js: errores de sesión", () => {
     await expect(resRejected(error)).rejects.toBeDefined();
     expect(window.location.href).toBe("");
   });
+
+  it.each(["/activation", "/reset-password"])("401 estando en %s no redirige y rechaza con friendlyMessage", async (pathname) => {
+    vi.stubGlobal("location", { href: "", pathname });
+    const error = { response: { status: 401, data: {} }, config: { url: "/api/tickets" } };
+    const rejected = await resRejected(error).catch((e) => e);
+    expect(window.location.href).toBe("");
+    expect(typeof rejected.friendlyMessage).toBe("string");
+    expect(rejected.friendlyMessage.length).toBeGreaterThan(0);
+  });
+
+  it.each(["/api/activation/activate", "/api/activation/resend", "/api/auth/password/request", "/api/auth/password/confirm"])(
+    "401 en %s no redirige, sea cual sea la página actual",
+    async (url) => {
+      const error = { response: { status: 401, data: {} }, config: { url } };
+      const rejected = await resRejected(error).catch((e) => e);
+      expect(window.location.href).toBe("");
+      expect(typeof rejected.friendlyMessage).toBe("string");
+    },
+  );
 
   it("403 SESSION_FORBIDDEN redirige a /login?roleChanged=1 sin tocar localStorage", async () => {
     const removeItem = vi.spyOn(localStorage, "removeItem");

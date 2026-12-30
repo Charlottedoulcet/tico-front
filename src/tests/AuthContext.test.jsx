@@ -1,6 +1,6 @@
 import React from "react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, act, waitFor } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, act, waitFor, within } from "@testing-library/react";
 import { AuthProvider } from "../context/AuthContext.jsx";
 import { useAuth } from "../context/useAuth.js";
 
@@ -199,5 +199,108 @@ describe("AuthContext", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(() => render(<TestComponent />)).toThrow("useAuth debe usarse dentro de un AuthProvider");
     spy.mockRestore();
+  });
+});
+
+describe("AuthContext: cierre de sesión entre pestañas", () => {
+  let instances;
+  let posted;
+
+  // Fake BroadcastChannel: delivers to the other open instances with the same name.
+  class FakeChannel {
+    constructor(name) {
+      this.name = name;
+      this.closed = false;
+      this.listeners = new Set();
+      this.onmessage = null;
+      instances.push(this);
+    }
+    postMessage(data) {
+      posted.push(data);
+      instances
+        .filter((c) => c !== this && !c.closed && c.name === this.name)
+        .forEach((c) => queueMicrotask(() => c.receive(data)));
+    }
+    receive(data) {
+      if (this.closed) return;
+      const event = { data };
+      if (this.onmessage) this.onmessage(event);
+      this.listeners.forEach((l) => l(event));
+    }
+    addEventListener(type, l) {
+      if (type === "message") this.listeners.add(l);
+    }
+    removeEventListener(type, l) {
+      this.listeners.delete(l);
+    }
+    close() {
+      this.closed = true;
+      this.listeners.clear();
+      this.onmessage = null;
+    }
+  }
+
+  const renderTab = async () => {
+    const view = render(
+      <AuthProvider>
+        <TestComponent />
+      </AuthProvider>,
+    );
+    const tab = within(view.container);
+    await waitFor(() => expect(tab.getByTestId("loading").textContent).toBe("false"));
+    await act(async () => {
+      tab.getByText("login").click();
+    });
+    return { ...view, tab };
+  };
+
+  beforeEach(() => {
+    instances = [];
+    posted = [];
+    vi.stubGlobal("BroadcastChannel", FakeChannel);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("un logout en una pestaña deja sin usuario a la otra, sin llamar de nuevo al servidor, y envía una sola señal", async () => {
+    const a = await renderTab();
+    const b = await renderTab();
+    expect(b.tab.getByTestId("user").textContent).toBe("Ana");
+
+    await act(async () => {
+      a.tab.getByText("logout").click();
+    });
+    await waitFor(() => expect(b.tab.getByTestId("user").textContent).toBe("null"));
+    await act(async () => {});
+
+    expect(a.tab.getByTestId("user").textContent).toBe("null");
+    expect(authService.logout).toHaveBeenCalledTimes(1);
+    expect(posted).toHaveLength(1);
+  });
+
+  it("al desmontar el AuthProvider se cierra el canal o se quita el listener", async () => {
+    const a = await renderTab();
+    expect(instances.length).toBeGreaterThan(0);
+    a.unmount();
+    expect(instances.every((c) => c.closed || (c.listeners.size === 0 && !c.onmessage))).toBe(true);
+  });
+
+  it("sin BroadcastChannel el login y el logout siguen funcionando", async () => {
+    vi.stubGlobal("BroadcastChannel", undefined);
+    authService.fetchCurrentUser.mockResolvedValue(ANA);
+    renderWithProvider();
+    await waitFor(() => expect(screen.getByTestId("user").textContent).toBe("Ana"));
+
+    await act(async () => {
+      screen.getByText("logout").click();
+    });
+    expect(screen.getByTestId("user").textContent).toBe("null");
+
+    await act(async () => {
+      screen.getByText("login").click();
+    });
+    expect(screen.getByTestId("user").textContent).toBe("Ana");
   });
 });
