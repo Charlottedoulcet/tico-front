@@ -4,7 +4,7 @@ import Alert from "@mui/material/Alert";
 import LoginBrand from "../components/login/LoginBrand";
 import LoginForm from "../components/login/LoginForm";
 import { useAuth } from "../context/useAuth";
-import { getPostLoginPath } from "../utils/loginRedirect";
+import { getPostLoginPath } from "../routes/ProtectedRoute";
 
 export default function LoginPage() {
   const { user, hasRole } = useAuth();

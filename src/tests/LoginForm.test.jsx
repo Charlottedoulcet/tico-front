@@ -178,13 +178,19 @@ describe("LoginForm", () => {
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/my-tickets", { replace: true }));
   });
 
+  it("un no admin con from a /Users/ (otra grafía) va a /my-tickets", async () => {
+    renderLoginForm({ from: "/Users/" });
+    await loginAs("ROLE_EMPLOYEE");
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/my-tickets", { replace: true }));
+  });
+
   it("un admin con from a /users va a /users", async () => {
     renderLoginForm({ from: "/users" });
     await loginAs("ROLE_ADMIN");
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/users", { replace: true }));
   });
 
-  it.each(["//evil.com", "https://x", "/login"])("ignora un from no válido (%s)", async (from) => {
+  it.each(["//evil.com", "https://x", "/login", "/login/", "/LOGIN?x=1"])("ignora un from no válido (%s)", async (from) => {
     renderLoginForm({ from });
     await loginAs("ROLE_ADMIN");
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/all-tickets", { replace: true }));

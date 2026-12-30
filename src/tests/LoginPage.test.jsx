@@ -79,7 +79,7 @@ describe("LoginPage: destino con sesión iniciada", () => {
     expect(screen.getByRole("heading", { name: "Usuarios" })).toBeInTheDocument();
   });
 
-  it.each(["//evil.com", "https://x"])("ignora un from no válido (%s)", (from) => {
+  it.each(["//evil.com", "https://x", "/login/"])("ignora un from no válido (%s)", (from) => {
     mockUser = { id: 2, name: "Ana", roles: ["ROLE_ADMIN"] };
     renderAt("/login", { from });
     expect(screen.getByRole("heading", { name: "Todos los tickets" })).toBeInTheDocument();

@@ -10,7 +10,7 @@ import { useAuth } from "../../context/useAuth";
 import * as authService from "../../services/authService";
 import ForgotPasswordModal from "../login/ForgotPasswordModal";
 import TicoLogo from "../common/TicoLogo";
-import { getPostLoginPath } from "../../utils/loginRedirect";
+import { getPostLoginPath } from "../../routes/ProtectedRoute";
 
 export default function LoginForm() {
   const navigate = useNavigate();
