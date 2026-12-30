@@ -381,6 +381,12 @@ Para desplegarlo manualmente en su lugar:
 | `/assigned`          | Mis tickets asignados | 👑 ADMIN       |
 | `/users`             | Gestión de usuarios   | 👑 ADMIN       |
 | `/labels`            | Gestión de etiquetas  | 👑 ADMIN       |
+| `*` (cualquier otra) | Página no encontrada  | 🌐 Público     |
+
+`/` redirige a `/login`. Un usuario con sesión iniciada que abre `/login` es redirigido a su
+inicio (`/all-tickets` si es ADMIN, `/my-tickets` en otro caso). Un error de renderizado, de
+_loader_ o de _action_ en cualquier ruta muestra la página "Algo ha salido mal" con un botón
+para recargar.
 
 ---
 

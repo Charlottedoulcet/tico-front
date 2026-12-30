@@ -16,9 +16,11 @@ vi.mock("../components/login/LoginForm", () => ({
   default: () => <form aria-label="Formulario de login" />,
 }));
 vi.mock("../components/login/LoginBrand", () => ({ default: () => <div /> }));
+const ticketsState = vi.hoisted(() => ({ crash: false }));
 vi.mock("../pages/MyTickets", () => ({
-  default: () => {
-    throw new Error("boom");
+  default: ({ viewType }) => {
+    if (ticketsState.crash) throw new Error("boom");
+    return <div>{`Tickets ${viewType}`}</div>;
   },
 }));
 vi.mock("../pages/ActivationPage", () => ({ default: () => <div /> }));
@@ -47,6 +49,7 @@ const renderAt = (path) => {
 
 describe("páginas de error y rutas", () => {
   beforeEach(() => {
+    ticketsState.crash = false;
     useAuth.mockReturnValue(LOGGED_OUT);
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
@@ -65,10 +68,10 @@ describe("páginas de error y rutas", () => {
   });
 
   it.each([
-    ["sin sesión", LOGGED_OUT, "/login"],
-    ["usuario normal", USER, "/my-tickets"],
-    ["admin", ADMIN, "/all-tickets"],
-  ])("el enlace al inicio funciona (%s)", async (_n, auth, target) => {
+    ["sin sesión", LOGGED_OUT, "/login", "Formulario de login"],
+    ["usuario normal", USER, "/my-tickets", "Tickets default"],
+    ["admin", ADMIN, "/all-tickets", "Tickets all"],
+  ])("el enlace al inicio funciona (%s)", async (_n, auth, target, content) => {
     useAuth.mockReturnValue(auth);
     const memory = renderAt("/xyz");
     const link = screen.getByRole("link");
@@ -77,10 +80,16 @@ describe("páginas de error y rutas", () => {
     expect(link).toHaveFocus();
     await userEvent.click(link);
     expect(memory.state.location.pathname).toBe(target);
+    if (target === "/login") {
+      expect(await screen.findByRole("form", { name: content })).toBeInTheDocument();
+    } else {
+      expect(await screen.findByText(content)).toBeInTheDocument();
+    }
   });
 
   it("un fallo al renderizar muestra el error y Recargar con teclado", async () => {
     useAuth.mockReturnValue(USER);
+    ticketsState.crash = true;
     const reload = vi.fn();
     vi.stubGlobal("location", { ...window.location, reload });
     renderAt("/my-tickets");
@@ -94,13 +103,79 @@ describe("páginas de error y rutas", () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it("un fallo en un loader muestra la página de error", async () => {
+    const [root] = router.routes;
+    const memory = createMemoryRouter(
+      [
+        {
+          ...root,
+          children: [
+            ...root.children,
+            {
+              path: "/boom-loader",
+              loader: () => {
+                throw new Error("loader boom");
+              },
+              element: <div />,
+            },
+          ],
+        },
+      ],
+      { initialEntries: ["/boom-loader"] },
+    );
+    render(
+      <ThemeProvider theme={theme}>
+        <RouterProvider router={memory} />
+      </ThemeProvider>,
+    );
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Algo ha salido mal" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Recargar" })).toBeInTheDocument();
+  });
+
+  it("un fallo en una action muestra la página de error", async () => {
+    const [root] = router.routes;
+    const memory = createMemoryRouter(
+      [
+        {
+          ...root,
+          children: [
+            ...root.children,
+            {
+              path: "/boom-action",
+              action: () => {
+                throw new Error("action boom");
+              },
+              element: <div />,
+            },
+          ],
+        },
+      ],
+      { initialEntries: ["/boom-action"] },
+    );
+    render(
+      <ThemeProvider theme={theme}>
+        <RouterProvider router={memory} />
+      </ThemeProvider>,
+    );
+    await memory.navigate("/boom-action", {
+      formMethod: "post",
+      formData: new FormData(),
+    });
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Algo ha salido mal" }),
+    ).toBeInTheDocument();
+  });
+
   it.each([
-    ["admin", ADMIN, "/all-tickets"],
-    ["usuario normal", USER, "/my-tickets"],
-  ])("con sesión, /login redirige (%s)", (_n, auth, target) => {
+    ["admin", ADMIN, "/all-tickets", "Tickets all"],
+    ["usuario normal", USER, "/my-tickets", "Tickets default"],
+  ])("con sesión, /login redirige (%s)", (_n, auth, target, content) => {
     useAuth.mockReturnValue(auth);
     const memory = renderAt("/login");
     expect(memory.state.location.pathname).toBe(target);
+    expect(screen.getByText(content)).toBeInTheDocument();
     expect(
       screen.queryByRole("form", { name: "Formulario de login" }),
     ).not.toBeInTheDocument();
