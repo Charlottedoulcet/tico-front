@@ -293,6 +293,32 @@ describe("EditUserModal: errores del servidor", () => {
     expect(screen.queryByText("Error rol")).not.toBeInTheDocument();
   });
 
+  it("cambiar de usuario borra los errores y un envío tardío del anterior no los aplica", async () => {
+    const pending = deferred();
+    const onEdit = vi.fn().mockReturnValueOnce(pending.promise);
+    const other = { id: 2, name: "Luis", email: "luis@test.com", roles: ["EMPLOYEE"], isActive: true };
+    const ui = (u) => (
+      <ThemeProvider theme={theme}>
+        <EditUserModal open onClose={vi.fn()} onEdit={onEdit} onError={vi.fn()} onNeedsReassign={vi.fn()} user={u} />
+      </ThemeProvider>
+    );
+    const user = userEvent.setup();
+    const { rerender } = render(ui(editUser));
+    await user.click(save());
+    rerender(ui(other));
+    await act(async () => pending.reject(badRequest(ALL_ERRORS)));
+
+    expect(screen.queryByText("Error nombre")).not.toBeInTheDocument();
+    expect(nameBox()).toHaveValue("Luis");
+
+    onEdit.mockRejectedValueOnce(badRequest(ALL_ERRORS));
+    await user.click(save());
+    await screen.findByText("Error nombre");
+    rerender(ui(editUser));
+    expect(screen.queryByText("Error nombre")).not.toBeInTheDocument();
+    expect(screen.queryByText("Error email")).not.toBeInTheDocument();
+  });
+
   it("un error sin errores llama a onError y no muestra errores de campo", async () => {
     const error = { response: { status: 500, data: { mensaje: "Error" } }, friendlyMessage: "Error" };
     const { user, onError } = setupEdit(vi.fn().mockRejectedValue(error));

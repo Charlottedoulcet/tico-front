@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Box, TextField, MenuItem, Button, Typography } from "@mui/material";
 import AppModal from "../common/AppModal";
 import UserForm from "./UserForm";
@@ -15,6 +15,11 @@ const EditUserModal = ({ open, onClose, onEdit, onError, onNeedsReassign, user }
     // Recarga el formulario cuando cambia el usuario editado, ajustado
     // durante el render en vez de en un efecto.
     const [errors, setErrors] = useState({});
+    // Identifies the open modal/user pair; a late response from an earlier one must not set errors.
+    const sessionRef = useRef(0);
+    useEffect(() => {
+        sessionRef.current += 1;
+    }, [user, open]);
     const [prevUser, setPrevUser] = useState(user);
     if (user !== prevUser) {
         setPrevUser(user);
@@ -42,6 +47,7 @@ const EditUserModal = ({ open, onClose, onEdit, onError, onNeedsReassign, user }
             return;
         }
 
+        const session = sessionRef.current;
         try {
             await onEdit(user.id, { name: formData.name, email: formData.email, roles: formData.roles }, statusChanging);
             
@@ -49,7 +55,7 @@ const EditUserModal = ({ open, onClose, onEdit, onError, onNeedsReassign, user }
         } catch (err) {
             const fieldErrors = err?.response?.data?.errores;
             if (fieldErrors && typeof fieldErrors === "object" && Object.keys(fieldErrors).length > 0) {
-                setErrors(fieldErrors);
+                if (session === sessionRef.current) setErrors(fieldErrors);
             } else {
                 setErrors({});
                 onError(err);
