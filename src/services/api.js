@@ -23,7 +23,7 @@ const loadCsrfToken = () => {
   if (!csrfPending) {
     const generation = csrfGeneration;
     const pending = api
-      .get("/api/auth/csrf")
+      .get("/api/auth/csrf", { csrfGeneration: generation })
       .then((res) => {
         if (generation === csrfGeneration) csrfToken = res.data.token;
         return res.data.token;
@@ -36,14 +36,23 @@ const loadCsrfToken = () => {
   return csrfPending;
 };
 
-// Returns the token of the current generation: if a login/logout happens while /csrf is
-// pending, the stale value is discarded and the token is fetched again.
+const sessionChanged = () => {
+  const error = new axios.CanceledError("Session changed while the request was waiting");
+  error.friendlyMessage = "La sesión ha cambiado. Repita la acción.";
+  return error;
+};
+
+// A write that waited across a login/logout is cancelled: it must never be sent with another session.
 const getCsrfToken = async () => {
-  for (;;) {
-    const generation = csrfGeneration;
-    const token = csrfToken ?? (await loadCsrfToken());
+  if (csrfToken) return csrfToken;
+  const generation = csrfGeneration;
+  try {
+    const token = await loadCsrfToken();
     if (generation === csrfGeneration) return token;
+  } catch (error) {
+    if (generation === csrfGeneration) throw error;
   }
+  throw sessionChanged();
 };
 
 const UNSAFE_METHODS = ["post", "put", "patch", "delete"];
@@ -61,6 +70,11 @@ api.interceptors.request.use(async (config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    if (axios.isCancel(error)) return Promise.reject(error);
+    // A late answer of an old session's /csrf must not redirect the user who just logged in.
+    const generation = error.config?.csrfGeneration;
+    if (generation !== undefined && generation !== csrfGeneration) return Promise.reject(error);
+
     const serverMessage = error.response?.data?.mensaje || "Ocurrió un error inesperado";
     error.friendlyMessage = serverMessage;
 

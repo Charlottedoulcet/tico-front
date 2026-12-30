@@ -47,31 +47,52 @@ describe("api.js: cookie de sesión y CSRF", () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     server.resetHandlers();
   });
 
-  it("un /csrf que estaba en vuelo durante un login no deja su valor antiguo en caché", async () => {
+  it("una escritura que esperaba /csrf se cancela si cambia la sesión, y no se envía", async () => {
     let release;
     csrfGate = new Promise((resolve) => {
       release = resolve;
     });
-    const firstWrite = api.post("/api/tickets", {});
+    const firstWrite = api.post("/api/tickets", {}).catch((error) => error);
     await vi.waitFor(() => expect(csrfCalls).toBe(1));
 
     csrfValue = "csrf-2";
     csrfGate = null;
     await authService.login({ email: "a@b.c", password: "x" });
     release();
-    const firstResponse = await firstWrite;
 
-    // The write that waited for the old /csrf is sent with the new session's value.
-    expect(firstResponse.config.headers["X-CSRF-TOKEN"]).toBe("csrf-2");
-    expect(lastTo("POST", "/api/tickets").headers.get("x-csrf-token")).toBe("csrf-2");
-    expect(csrfCalls).toBe(2);
+    expect(await firstWrite).toMatchObject({ friendlyMessage: "La sesión ha cambiado. Repita la acción." });
+    expect(lastTo("POST", "/api/tickets")).toBeUndefined();
 
     await api.post("/api/tickets", {});
-    expect(csrfCalls).toBe(2);
     expect(lastTo("POST", "/api/tickets").headers.get("x-csrf-token")).toBe("csrf-2");
+  });
+
+  it("un 401 tardío de un /csrf antiguo no redirige al usuario que acaba de entrar", async () => {
+    let release;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get(`${BASE}/api/auth/csrf`, async () => {
+        csrfCalls += 1;
+        await gate;
+        return new HttpResponse(null, { status: 401 });
+      }),
+    );
+    const firstWrite = api.post("/api/tickets", {}).catch((error) => error);
+    await vi.waitFor(() => expect(csrfCalls).toBe(1));
+
+    await authService.login({ email: "a@b.c", password: "x" });
+    vi.stubGlobal("location", { href: "" });
+    release();
+
+    expect(await firstWrite).toMatchObject({ friendlyMessage: "La sesión ha cambiado. Repita la acción." });
+    expect(window.location.href).toBe("");
+    expect(lastTo("POST", "/api/tickets")).toBeUndefined();
   });
 
   it("ninguna petición lleva Authorization, aunque haya un token antiguo en localStorage, y se envían con credenciales", async () => {
