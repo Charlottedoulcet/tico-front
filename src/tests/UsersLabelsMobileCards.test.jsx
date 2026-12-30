@@ -20,12 +20,13 @@ const makeUser = (id, name, extra = {}) => ({
   roles: ["ROLE_EMPLOYEE"],
   openTickets: id,
   isActive: true,
+  deactivated: false,
   ...extra,
 });
 
 const users = [
   makeUser(1, "Ana Pérez"),
-  makeUser(2, "Beto Ruiz", { roles: ["ROLE_ADMIN"], isActive: false, openTickets: 7 }),
+  makeUser(2, "Beto Ruiz", { roles: ["ROLE_ADMIN"], isActive: true, deactivated: true, openTickets: 7 }),
   makeUser(3, "Carla Gómez"),
 ];
 

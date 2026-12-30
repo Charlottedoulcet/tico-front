@@ -19,10 +19,10 @@ vi.mock("../services/userService", () => ({
 
 import { userService } from "../services/userService";
 
-const ana = { id: 1, name: "Ana", email: "ana@x.com", roles: ["ROLE_EMPLOYEE"], isActive: true, openTickets: 3 };
-const bea = { id: 2, name: "Bea", email: "bea@x.com", roles: ["ROLE_EMPLOYEE"], isActive: true, openTickets: 2 };
-const root = { id: 3, name: "Root", email: "root@x.com", roles: ["ROLE_ADMIN"], isActive: true, openTickets: 1 };
-const free = { id: 4, name: "Free", email: "free@x.com", roles: ["ROLE_EMPLOYEE"], isActive: true, openTickets: 0 };
+const ana = { id: 1, name: "Ana", email: "ana@x.com", roles: ["ROLE_EMPLOYEE"], isActive: true, deactivated: false, openTickets: 3 };
+const bea = { id: 2, name: "Bea", email: "bea@x.com", roles: ["ROLE_EMPLOYEE"], isActive: true, deactivated: false, openTickets: 2 };
+const root = { id: 3, name: "Root", email: "root@x.com", roles: ["ROLE_ADMIN"], isActive: true, deactivated: false, openTickets: 1 };
+const free = { id: 4, name: "Free", email: "free@x.com", roles: ["ROLE_EMPLOYEE"], isActive: true, deactivated: false, openTickets: 0 };
 
 const wrap = (ui) => (
   <ThemeProvider theme={theme}>
