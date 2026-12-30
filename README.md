@@ -83,6 +83,7 @@ La aplicación consume una API REST en Spring Boot ([ver README Backend](../tico
 <summary><strong>Haz clic para expandir la estructura completa</strong></summary>
 
 ```
+index.html                             → Plantilla HTML (raíz del repositorio)
 src/
 │
 ├── components/
@@ -98,6 +99,7 @@ src/
 │   │   ├── EnumChip.jsx               → Chip para enums (estado, prioridad)
 │   │   ├── InfiniteScrollFooter.jsx   → Footer de carga para scroll infinito
 │   │   ├── LabelChip.jsx              → Chip de etiqueta con color
+│   │   ├── LoadError.jsx              → Mensaje de error de carga con botón de reintentar
 │   │   ├── LoadingScreen.jsx          → Pantalla de carga global
 │   │   ├── PageHeader.jsx             → Cabecera de página
 │   │   ├── TableToolbar.jsx           → Barra de herramientas de tabla
@@ -108,6 +110,7 @@ src/
 │   │   ├── AssignAdminPanel.jsx       → Panel para asignar admin
 │   │   ├── PriorityAndLabelsPanel.jsx → Panel de prioridad y etiquetas
 │   │   ├── StatusActionsPanel.jsx     → Panel de cambio de estado y cierre
+│   │   ├── TicketClosingMessage.jsx   → Mensaje de cierre del ticket
 │   │   ├── TicketDescription.jsx      → Descripción del ticket
 │   │   ├── TicketHistory.jsx          → Historial de mensajes
 │   │   ├── TicketResponseBox.jsx      → Caja de respuesta
@@ -116,6 +119,8 @@ src/
 │   ├── labels/                      # Gestión de etiquetas
 │   │   ├── CreateLabelModal.jsx
 │   │   ├── EditLabelModal.jsx
+│   │   ├── LabelActionsCell.jsx       → Celda de acciones de una etiqueta
+│   │   ├── LabelCardMobile.jsx        → Tarjeta de etiqueta en móvil
 │   │   ├── LabelForm.jsx
 │   │   └── LabelTable.jsx
 │   │
@@ -131,8 +136,7 @@ src/
 │   ├── modals/                      # Modales de confirmación
 │   │   ├── AlertModal.jsx
 │   │   ├── CloseTicketModal.jsx       → Modal de cierre con mensaje
-│   │   ├── ConfirmModal.jsx
-│   │   └── LabelInUseModal.jsx        → Aviso de etiqueta en uso
+│   │   └── ConfirmModal.jsx
 │   │
 │   ├── myTickets/                   # Vista de tickets del empleado
 │   │   ├── LatestDateInfo.jsx         → Fecha del último evento
@@ -146,7 +150,9 @@ src/
 │   │
 │   └── users/                       # Gestión de usuarios (ADMIN)
 │       ├── CreateUserModal.jsx
+│       ├── DeactivateUserModal.jsx    → Modal de desactivación con reasignación de tickets
 │       ├── EditUserModal.jsx
+│       ├── UserCardMobile.jsx         → Tarjeta de usuario en móvil
 │       ├── UserForm.jsx
 │       └── UsersTable.jsx
 │
@@ -166,9 +172,11 @@ src/
 ├── pages/                           # Componentes de página (uno por ruta)
 │   ├── ActivationPage.jsx             → Activación de cuenta por código
 │   ├── DetailTicketPage.jsx           → Detalle completo de un ticket
+│   ├── ErrorPage.jsx                  → Página de error de ruta («Algo ha salido mal»)
 │   ├── LabelsPage.jsx                 → Gestión de etiquetas (ADMIN)
 │   ├── LoginPage.jsx                  → Login
 │   ├── MyTickets.jsx                  → Vista de tickets (employee / admin)
+│   ├── NotFoundPage.jsx               → Página no encontrada
 │   ├── ResetPasswordPage.jsx          → Reseteo de contraseña
 │   ├── TicketPage.jsx                 → Creación de nuevo ticket
 │   └── UsersPage.jsx                  → Gestión de usuarios (ADMIN)
@@ -196,16 +204,19 @@ src/
 │   ├── formatDate.js                  → Formateo de fechas en es-ES: formatDate (dd/mm/aaaa) y formatDateTime (dd/mm/aaaa HH:mm)
 │   ├── formatTime.js                  → Formateo de horas
 │   ├── getContrastText.js             → Color de texto sobre fondo dinámico
-│   └── getInitials.js                 → Iniciales para avatares
+│   ├── getInitials.js                 → Iniciales para avatares
+│   └── userHelpers.js                 → Utilidades de usuario (getRole)
 │
 ├── App.jsx                            → Componente raíz (RouterProvider)
 ├── main.jsx                           → Punto de entrada (providers + render)
-└── index.html                         → Plantilla HTML
+└── setupTests.js                      → Configuración global de los tests (Vitest)
 ```
 
 > Los componentes están organizados **por funcionalidad** (tickets, etiquetas, usuarios, layout) para mantener el código relacionado agrupado y fácil de navegar.
 
 ---
+
+Selección representativa de los archivos de `src/tests/`:
 
 ```
 src/tests/
@@ -245,11 +256,9 @@ src/tests/
 
 ### Requisitos previos
 
-- **Node.js 20.19.0** o superior (`.nvmrc` fija la versión 22.12.0)
-- **npm 10** o superior (incluido con Node 20)
+- **Node.js 22.12.0** (versión recomendada, fijada en `.nvmrc`; con nvm: `nvm install` y `nvm use`). El mínimo admitido es **20.19.0** (`engines.node` de `package.json`).
+- **npm 10** o superior (incluido con Node 20 y 22)
 - El **Backend** corriendo en `http://localhost:8080` ([ver README Backend](../tico_backEnd/README.md))
-
-> **Nota:** copia el archivo `logoTico.png` del backend (`tico_backEnd/src/main/resources/images/logoTico.png`) a `src/assets/logoTico.png` para que el logo aparezca correctamente.
 
 ### Pasos
 
@@ -268,6 +277,12 @@ npm install
 
 3. **Configurar las variables de entorno**
 
+```bash
+cp .env.example .env
+```
+
+El archivo `.env.example` ya contiene el valor por defecto:
+
 ```env
 # .env
 VITE_API_URL=http://localhost:8080
@@ -285,7 +300,7 @@ La aplicación estará disponible en `http://localhost:5173`.
 
 ## 🧪 Tests
 
-El proyecto cuenta con **22 archivos de test** organizados en dos niveles:
+El proyecto cuenta con tests en `src/tests/`, organizados en dos niveles:
 
 | Nivel       | Herramientas                                        | Qué prueban                                                     |
 | ----------- | --------------------------------------------------- | --------------------------------------------------------------- |
