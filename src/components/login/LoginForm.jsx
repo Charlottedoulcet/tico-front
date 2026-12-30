@@ -28,6 +28,7 @@ export default function LoginForm() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    setSuccessMessage("");
 
     if (!form.email || !form.password) {
       setError("Rellena todos los campos.");

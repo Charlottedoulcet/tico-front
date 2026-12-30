@@ -8,7 +8,7 @@ const EditLabelModal = ({ open, onClose, label, onEdit, onError }) => {
     const {
         name, setName,
         color, setColor,
-        error, setError,
+        error, setError, fieldErrors, setFieldErrors,
         load, reset,
         isSubmitting,
         handleSubmit
@@ -47,10 +47,11 @@ const EditLabelModal = ({ open, onClose, label, onEdit, onError }) => {
         >
             <LabelForm
                 name={name}
-                setName={(v) => { setName(v); setError(""); }}
+                setName={(v) => { setName(v); setError(""); setFieldErrors({}); }}
                 color={color}
                 setColor={(v) => { setColor(v); setError(""); }}
                 error={error}
+                fieldErrors={fieldErrors}
             />
         </AppModal>
     );

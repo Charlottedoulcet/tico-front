@@ -23,7 +23,8 @@ vi.mock("../services/authService.js", () => ({
 }));
 
 vi.mock("../components/login/ForgotPasswordModal.jsx", () => ({
-  default: () => <div />,
+  default: ({ open, onSuccess }) =>
+    open ? <button type="button" onClick={() => onSuccess("Instrucciones enviadas.")}>Simular envío</button> : null,
 }));
 
 vi.mock("../components/common/TicoLogo.jsx", () => ({
@@ -57,6 +58,33 @@ describe("LoginForm", () => {
     renderLoginForm();
     await userEvent.click(screen.getByRole("button", { name: /iniciar sesión/i }));
     expect(screen.getByText("Rellena todos los campos.")).toBeInTheDocument();
+  });
+
+  it("un envío bloqueado tras el mensaje de recuperar contraseña muestra solo el aviso de campos vacíos", async () => {
+    renderLoginForm();
+    await userEvent.click(screen.getByRole("button", { name: /has olvidado tu contraseña/i }));
+    await userEvent.click(screen.getByRole("button", { name: "Simular envío" }));
+    expect(screen.getByText("Instrucciones enviadas.")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: /iniciar sesión/i }));
+
+    expect(screen.getByText("Rellena todos los campos.")).toBeInTheDocument();
+    expect(screen.queryByText("Instrucciones enviadas.")).not.toBeInTheDocument();
+  });
+
+  it("un login fallido seguido de un envío bloqueado muestra solo el mensaje nuevo", async () => {
+    authService.login.mockRejectedValueOnce({ response: { status: 401 } });
+    renderLoginForm();
+    await userEvent.type(screen.getByPlaceholderText("tu.nombre@cohispania.com"), "wrong@test.com");
+    await userEvent.type(screen.getByPlaceholderText("••••••••"), "x");
+    await userEvent.click(screen.getByRole("button", { name: /iniciar sesión/i }));
+    await screen.findByText("Credenciales incorrectas. Comprueba tu email y contraseña.");
+
+    await userEvent.clear(screen.getByPlaceholderText("••••••••"));
+    await userEvent.click(screen.getByRole("button", { name: /iniciar sesión/i }));
+
+    expect(screen.getByText("Rellena todos los campos.")).toBeInTheDocument();
+    expect(screen.queryByText("Credenciales incorrectas. Comprueba tu email y contraseña.")).not.toBeInTheDocument();
   });
 
   it("muestra error si solo falta la contraseña", async () => {

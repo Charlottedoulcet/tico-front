@@ -46,6 +46,14 @@ describe("ForgotPasswordModal", () => {
     expect(screen.getByText("Introduce tu correo electrónico.")).toBeInTheDocument();
   });
 
+  it("muestra error de formato y no llama a la API si el email no es válido", async () => {
+    renderModal();
+    await userEvent.type(screen.getByPlaceholderText("tu.nombre@cohispania.com"), "abc");
+    await userEvent.click(screen.getByRole("button", { name: /enviar/i }));
+    expect(screen.getByRole("alert")).toHaveTextContent("El correo electrónico no es válido.");
+    expect(requestPasswordReset).not.toHaveBeenCalled();
+  });
+
   it("llama a requestPasswordReset con el email introducido", async () => {
     requestPasswordReset.mockResolvedValueOnce({});
     renderModal();
